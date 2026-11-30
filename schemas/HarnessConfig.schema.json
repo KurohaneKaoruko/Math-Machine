@@ -374,33 +374,61 @@
         "orchestrator": {
           "type": "array",
           "items": {
-            "const": "math_calculate"
+            "anyOf": [
+              {
+                "const": "math_calculate"
+              },
+              {
+                "const": "research_read"
+              }
+            ]
           },
-          "maxItems": 1,
+          "maxItems": 2,
           "uniqueItems": true
         },
         "solver": {
           "type": "array",
           "items": {
-            "const": "math_calculate"
+            "anyOf": [
+              {
+                "const": "math_calculate"
+              },
+              {
+                "const": "research_read"
+              }
+            ]
           },
-          "maxItems": 1,
+          "maxItems": 2,
           "uniqueItems": true
         },
         "skeptic": {
           "type": "array",
           "items": {
-            "const": "math_calculate"
+            "anyOf": [
+              {
+                "const": "math_calculate"
+              },
+              {
+                "const": "research_read"
+              }
+            ]
           },
-          "maxItems": 1,
+          "maxItems": 2,
           "uniqueItems": true
         },
         "verifier": {
           "type": "array",
           "items": {
-            "const": "math_calculate"
+            "anyOf": [
+              {
+                "const": "math_calculate"
+              },
+              {
+                "const": "research_read"
+              }
+            ]
           },
-          "maxItems": 1,
+          "maxItems": 2,
           "uniqueItems": true
         }
       },
@@ -421,6 +449,183 @@
       },
       "maxItems": 64,
       "uniqueItems": true
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "continuous",
+            "bounded"
+          ]
+        },
+        "allowUnboundedSpend": {
+          "type": "boolean"
+        },
+        "epoch": {
+          "type": "object",
+          "properties": {
+            "planningRounds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "modelRequests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "toolExecutions": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "activeTimeLimitMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "maxRoleTurns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "maxOutputRepairs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16
+            }
+          },
+          "additionalProperties": false
+        },
+        "maxActiveRoutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "context": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 67108864
+            },
+            "maxRecords": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            },
+            "readLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "maxReadsPerTask": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "readTimeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            }
+          },
+          "additionalProperties": false
+        },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "maxStorageBytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "minFreeBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        "progressIntervalMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "checkpointIntervalMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "cleanupTimeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "cooldown": {
+          "type": "object",
+          "properties": {
+            "baseMs": {
+              "type": "integer",
+              "minimum": 60000,
+              "maximum": 2147483647
+            },
+            "maxMs": {
+              "type": "integer",
+              "minimum": 60000,
+              "maximum": 2147483647
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "interpretations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "integer",
+                "rational",
+                "real",
+                "complex",
+                "finite",
+                "unspecified"
+              ]
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 1024
+              },
+              "maxItems": 20000,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 16
+      }
     }
   },
   "required": [

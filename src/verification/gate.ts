@@ -1,8 +1,9 @@
-import type { ClaimRevision, ProblemRevision } from "../domain/schemas.js";
-import { RunStore, cleanJson } from "../storage/store.js";
-import { ArtifactStore } from "../storage/artifacts.js";
+import type { ProblemRevision } from "../domain/schemas.js";
+import { cleanJson } from "../storage/store.js";
+import type { DomainStore } from "../storage/domain-repository.js";
+import { ResearchStore } from "../storage/research-store.js";
 import { mathRegistry, type ToolScope } from "../tools/registry.js";
-import { invalidateState } from "./invalidation.js";
+import { readGateInput, commitGateDecision } from "./gate-repository.js";
 
 export function originalRequest(problem: ProblemRevision): Record<string, unknown> | undefined {
   const variables = Object.keys(problem.variables), variable = variables[0];
@@ -24,28 +25,20 @@ export function originalRequest(problem: ProblemRevision): Record<string, unknow
 }
 
 /** 从不可变原问题生成检查输入，绝不使用候选自带的简化问题或自报证书。 */
-export async function checkClaim(store: RunStore, claimId: string, scope: ToolScope, options: { independentReview?: boolean; counterexampleOnly?: boolean } = {}) {
-  const state = store.snapshot(), claim = state.claims.find((c: ClaimRevision) => c.id === claimId) as ClaimRevision | undefined;
-  if (!claim || claim.validityStatus !== "current" || claim.problemId !== scope.problemId || claim.branchId !== scope.branchId) throw new Error("Invalid or stale gate target");
-  const originalProblem = state.problems.find((p: ProblemRevision) => p.id === claim.problemId) as ProblemRevision;
-  const problem: ProblemRevision = claim.scope === "lemma" && state.lemmaGoals?.[claimId] ? { ...originalProblem, expression: undefined, rhs: undefined, predicate: undefined, ...state.lemmaGoals[claimId] } : originalProblem;
+export async function checkClaim(store: DomainStore, claimId: string, scope: ToolScope, options: { independentReview?: boolean; counterexampleOnly?: boolean } = {}) {
+  if (store instanceof ResearchStore && options.independentReview === false) throw new Error("Continuous research cannot bypass independent role review");
+  const input = readGateInput(store, claimId, scope), { claim, problem } = input;
   const gaps: string[] = [], checked: string[] = [], evidenceIds: string[] = [];
   if (options.counterexampleOnly) gaps.push("parallel_reviews_still_pending");
-  if (state.problems[0]?.assumptions?.length) gaps.push("free_text_assumptions_require_explicit_machine_checking");
+  if (input.rootProblem.assumptions.length || scope.assumptions.some(assumption => !input.originalProblem.assumptions.includes(assumption))) gaps.push("free_text_assumptions_require_explicit_machine_checking");
   let exact = false, conflict = false, empirical = false;
   const verifiedCounterexamples: any[] = [];
-  if (claim.scope !== "original_goal" && !state.lemmaGoals?.[claimId]) gaps.push("lemma_does_not_complete_original_goal");
+  if (claim.scope !== "original_goal" && problem === input.originalProblem) gaps.push("lemma_does_not_complete_original_goal");
   if (["conjecture", "open_question", "observation"].includes(claim.kind)) gaps.push("epistemic_category_not_original_goal_certificate");
-  for (const id of claim.evidenceIds) {
-    const e = state.evidence.find((e: any) => e.id === id);
-    const ref = e && state.artifacts.find((a: any) => a.path === e.artifactPath && a.sha256 === e.sha256);
-    if (!ref || e.validityStatus !== "current") throw new Error("Missing current evidence at acceptance gate");
-    new ArtifactStore(store.directory, store.sanitize).verify(ref);
-  }
-  const reviews = state.reviews.filter((r: any) => r.claimId === claimId && r.claimVersion === claim.version);
+  const reviews = input.reviews.map(value => value.review);
   if (options.independentReview !== false) {
     for (const role of ["skeptic", "verifier"]) {
-      const r = reviews.find((r: any) => state.tasks.find((t: any) => t.id === r.authorTaskId)?.role === role);
+      const r = input.reviews.find(value => value.author.role === role)?.review;
       if (!r || r.verdict !== "accepted" || r.gaps.length) gaps.push(`independent_${role}_incomplete`);
     }
   }
@@ -56,7 +49,7 @@ export async function checkClaim(store: RunStore, claimId: string, scope: ToolSc
   };
   if (!request) gaps.push("unsupported_original_goal_certificate");
   else {
-    const answer = state.answers[claimId];
+    const answer = input.answer;
     if (request.operation === "solve") {
       const roots = await calculate(request);
       const values = answer?.values ?? [];
@@ -71,11 +64,11 @@ export async function checkClaim(store: RunStore, claimId: string, scope: ToolSc
       if (exact) checked.push(...problem.goal.obligations);
       else gaps.push("original_goal_existence_or_completeness_unmet");
       for (const review of reviews) {
-        const witnesses = state.reviewWitnesses?.[review.id] ?? [];
+        const witnesses = input.reviews.find(value => value.review.id === review.id)!.witnesses;
         if (!witnesses.length) continue;
         const check = await calculate({ ...request, operation: "verify_solution", values: witnesses });
         // 额外合法根只反驳“全部解／唯一性”候选，不把错误候选混同于原方程无解。
-        if (["all", "unique"].includes(problem.goal.kind) && check.valid.some((v: boolean, i: number) => v && !validity.normalizedValues.includes(check.normalizedValues[i]))) conflict = true;
+        if (["all", "unique"].includes(problem.goal.kind)) for (let i = 0; i < check.valid.length; i++) if (check.valid[i] && !validity.normalizedValues.includes(check.normalizedValues[i])) { conflict = true; verifiedCounterexamples.push(witnesses[i]); }
       }
     } else if (request.operation === "identity") {
       const result = await calculate(request);
@@ -110,7 +103,7 @@ export async function checkClaim(store: RunStore, claimId: string, scope: ToolSc
       }
       // Skeptic 的反例同样重算，只有满足原域与原前提时才可反驳原命题。
       for (const review of reviews) {
-        const values = (state.reviewWitnesses?.[review.id] ?? []).filter((v: any) => domain.kind === "finite" ? v.kind === "integer" && domain.values!.includes(v.value) : domain.kind === "integer" ? v.kind === "integer" : true);
+        const values = input.reviews.find(value => value.review.id === review.id)!.witnesses.filter((v: any) => domain.kind === "finite" ? v.kind === "integer" && domain.values!.includes(v.value) : domain.kind === "integer" ? v.kind === "integer" : true);
         if (values.length) {
           const checks = await witness(values);
           if (checks.counterexamples.length && ["prove", "explore"].includes(problem.goal.kind)) { conflict = true; verifiedCounterexamples.push(...checks.counterexamples); }
@@ -120,35 +113,9 @@ export async function checkClaim(store: RunStore, claimId: string, scope: ToolSc
     }
   }
   if (conflict) gaps.push("independently_checked_counterexample_to_candidate");
-  if (claim.dependsOn.some(id => {
-    const c = state.claims.find((c: any) => c.id === id);
-    return !c || c.kind !== "established" || c.validityStatus !== "current" || !c.coverage.complete;
-  })) gaps.push("unestablished_dependency");
+  if (!input.dependenciesEstablished) gaps.push("unestablished_dependency");
   const accepted = exact && gaps.length === 0 && !conflict;
-  const independentlyApproved = ["skeptic", "verifier"].every(role => reviews.some((r: any) => state.tasks.find((t: any) => t.id === r.authorTaskId)?.role === role && r.verdict === "accepted" && r.gaps.length === 0));
-  let applied = false;
-  store.update("acceptance_checked", { claimId, accepted, gaps, evidenceIds, conflict }, s => {
-    const current = s.claims.find((c: any) => c.id === claimId);
-    // 并发旧意见不能覆盖撤回或更新后的候选。
-    if (current.validityStatus !== "current" || current.version !== claim.version) return;
-    if (claim.dependsOn.some(id => !s.claims.some((c: any) => c.id === id && c.validityStatus === "current")) || claim.evidenceIds.some(id => !s.evidence.some((e: any) => e.id === id && e.validityStatus === "current"))) return;
-    if (options.counterexampleOnly && !conflict) return;
-    applied = true;
-    current.evidenceIds = [...new Set([...current.evidenceIds, ...evidenceIds])];
-    current.coverage = { problemVersion: problem.version, domain: JSON.stringify(problem.variables), checkedObligations: [...new Set(checked)], missingObligations: gaps, complete: accepted };
-    current.verificationMethod = exact ? "exact-check" : empirical ? "empirical" : "none";
-    current.reviewStatus = conflict || reviews.some((r: any) => r.verdict === "rejected") ? "rejected" : accepted || independentlyApproved ? "accepted" : "inconclusive";
-    if (verifiedCounterexamples.length) {
-      s.refutedProblemIds ??= []; if (!s.refutedProblemIds.includes(problem.id)) s.refutedProblemIds.push(problem.id);
-      s.refutations ??= []; s.refutations.push({ claimId, problemId: problem.id, branchId: scope.branchId, problemVersion: problem.version, assumptions: scope.assumptions, witnesses: verifiedCounterexamples, evidenceIds, verificationMethod: "exact-check", coverage: { originalDomain: true, originalPremises: true, originalNegation: true } });
-    }
-    if (accepted) { current.kind = "established"; s.acceptedClaimIds ??= []; if (!s.acceptedClaimIds.includes(claimId)) s.acceptedClaimIds.push(claimId); if (problem.goal.kind === "disprove") { s.refutedProblemIds ??= []; if (!s.refutedProblemIds.includes(problem.id)) s.refutedProblemIds.push(problem.id); } }
-    const author = s.tasks.find((t: any) => t.id === claim.authorTaskId);
-    if (author) author.taskOutcome = accepted ? "established" : verifiedCounterexamples.length ? "refuted" : "partial";
-    if (conflict) {
-      s.conflicts ??= []; s.conflicts.push({ claimId, claimVersion: claim.version, problemId: problem.id, branchId: scope.branchId, evidenceIds, reason: "independently_checked_counterexample", resolved: false });
-      invalidateState(s, [claimId], "independently_checked_counterexample");
-    }
-  });
-  return { accepted: accepted && applied, conflict, gaps, evidenceIds, refuted: verifiedCounterexamples.length > 0, applied };
+  const originalNegation = request?.operation === "finite_check" && ["prove", "explore", "disprove"].includes(problem.goal.kind);
+  const applied = commitGateDecision(store, input, { accepted, conflict, exact, empirical, gaps, checked, evidenceIds, counterexamples: verifiedCounterexamples, originalNegation }, scope, options.counterexampleOnly);
+  return { accepted: accepted && applied, conflict, gaps, evidenceIds, refuted: verifiedCounterexamples.length > 0, originalRefuted: applied && originalNegation && input.originalScope && verifiedCounterexamples.length > 0, applied };
 }

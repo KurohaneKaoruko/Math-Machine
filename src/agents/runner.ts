@@ -37,6 +37,7 @@ export interface RoleOptions {
   signal?: AbortSignal;
   maxTurns?: number;
   maxOutputRepairs?: number;
+  cleanupTimeoutMs?: number;
   outputSchema?: object;
   onEvent?: (event: AgentEvent, signal: AbortSignal) => void | Promise<void>;
   beforeRequest?: () => void | Promise<void>;
@@ -63,6 +64,7 @@ export async function executeRole(options: RoleOptions): Promise<RoleResult> {
   runtimeIdentity();
   const maxTurns = options.maxTurns ?? 12;
   const maxRepairs = options.maxOutputRepairs ?? 1;
+  if (options.cleanupTimeoutMs !== undefined && (!Number.isSafeInteger(options.cleanupTimeoutMs) || options.cleanupTimeoutMs < 1)) throw new Error("Invalid role cleanup limit");
   if (!Number.isSafeInteger(maxTurns) || maxTurns < 1 || !Number.isSafeInteger(maxRepairs) || maxRepairs < 0) {
     throw new Error("Invalid role turn/repair limit");
   }
@@ -119,7 +121,12 @@ export async function executeRole(options: RoleOptions): Promise<RoleResult> {
   } finally {
     options.signal?.removeEventListener("abort", abort);
     if (options.signal?.aborted) agent.abort();
-    await agent.waitForIdle();
-    unsubscribe();
+    let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await (options.cleanupTimeoutMs === undefined ? agent.waitForIdle() : Promise.race([
+        agent.waitForIdle(),
+        new Promise<never>((_, reject) => { cleanupTimer = setTimeout(() => { agent.abort(); reject(new RoleExecutionError("Pi cleanup deadline exceeded", "cleanup_timeout")); }, options.cleanupTimeoutMs); }),
+      ]));
+    } finally { if (cleanupTimer) clearTimeout(cleanupTimer); unsubscribe(); }
   }
 }

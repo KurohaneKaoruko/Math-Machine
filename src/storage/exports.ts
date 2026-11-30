@@ -29,7 +29,8 @@ export function reportFor(state: any): string {
 }
 
 /** manifest 最后写入，消费者检查其中所有摘要及 stateVersion 后才能称为当前导出。 */
-export function exportRun(store: RunStore) {
+export function exportRun(store: RunStore, options: { signal?: AbortSignal } = {}) {
+  options.signal?.throwIfAborted();
   const state = store.snapshot(), stateVersion = state.stateVersion;
   const files: Record<string, string> = {
     "result.json": canonical(store.sanitize(state)) + "\n",
@@ -39,11 +40,13 @@ export function exportRun(store: RunStore) {
   };
   const exports: ArtifactRef[] = [];
   for (const [path, bytes] of Object.entries(files)) {
+    options.signal?.throwIfAborted();
     atomicWrite(store.directory, path, bytes);
     if (path === "report.md") fault("report_export");
     exports.push({ path, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: Buffer.byteLength(bytes) });
   }
   const manifest = { schemaVersion: 1, runId: state.runId, stateVersion, artifacts: state.artifacts ?? [], exports };
+  options.signal?.throwIfAborted();
   atomicWrite(store.directory, "manifest.json", canonical(manifest) + "\n");
   return manifest;
 }

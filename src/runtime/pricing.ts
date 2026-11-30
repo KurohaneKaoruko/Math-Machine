@@ -4,7 +4,7 @@ export interface PricingPolicy {
   provider: "openai"; model: string; source: string; checkedAt: string; validUntil: string;
   input: number; cacheRead: number; cacheWrite: number; output: number; reasoning: number;
 }
-export function validatePricing(p: PricingPolicy, model: Model<any>, now = Date.now()) {
+export function validatePricing(p: PricingPolicy, model: Pick<Model<any>, "provider" | "id">, now = Date.now()) {
   if (p.provider !== model.provider || p.model !== model.id || !p.source?.trim() || !Number.isFinite(Date.parse(p.checkedAt)) || Date.parse(p.checkedAt) > now || !(Date.parse(p.validUntil) > now)) throw new Error("Cannot guarantee hard cost: missing, expired or mismatched attested pricing");
   for (const k of ["input", "cacheRead", "cacheWrite", "output", "reasoning"] as const) if (!Number.isFinite(p[k]) || p[k] < 0) throw new Error(`Cannot guarantee hard cost: missing rate ${k}`);
 }

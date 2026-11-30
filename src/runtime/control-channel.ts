@@ -5,6 +5,7 @@ import { RunStore, type Snapshot } from "../storage/store.js";
 import { exportRun, exportStatus } from "../storage/exports.js";
 import { RunControl, type ControlAction } from "./control.js";
 import { clockTransition } from "./clock.js";
+import { ResearchStore } from "../storage/research-store.js";
 const signalFile = (directory: string) => join(directory, "control.request.json");
 export function inspectRun(directory: string): Snapshot & { exportStatus: ReturnType<typeof exportStatus> } { const store = new RunStore(directory, true); try { store.verify(); return { ...store.snapshot(), exportStatus: exportStatus(store) }; } finally { store.close(); } }
 export function inspectEvents(directory: string) { const store = new RunStore(directory, true); try { store.verify(); return store.events(); } finally { store.close(); } }
@@ -27,16 +28,17 @@ export function requestControl(directory: string, action: ControlAction) {
     clockTransition(store, false); exportRun(store); return { queued: false, runId: snapshot.runId, action };
   } finally { store.close(); lock.release(); }
 }
-export function watchControlChannel(store: RunStore, control: RunControl) {
+export function watchControlChannel(store: RunStore | ResearchStore, control: RunControl) {
   const poll = () => {
     const path = signalFile(store.directory); if (!existsSync(path)) return;
     try {
       const stat = lstatSync(path); if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 2048) throw new Error("Unsafe/oversized control channel");
       const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
       let value; try { value = JSON.parse(readFileSync(fd, "utf8")); } finally { closeSync(fd); }
-      if (value.runId !== store.snapshot().runId || !["pause", "cancel"].includes(value.action) || Object.keys(value).some(k => !["runId", "action"].includes(k))) throw new Error("Invalid control signal identity/schema");
+      const runId = store instanceof ResearchStore ? store.head().runId : store.snapshot().runId;
+      if (value.runId !== runId || !["pause", "cancel"].includes(value.action) || Object.keys(value).some(k => !["runId", "action"].includes(k))) throw new Error("Invalid control signal identity/schema");
       unlinkSync(path); control.request(value.action);
-    } catch (error) { store.update("control_channel_rejected", { error: String(error) }, () => {}); clearInterval(timer); }
+    } catch (error) { if (store instanceof ResearchStore) store.transact("control_channel_rejected", { error: String(error) }, () => {}); else store.update("control_channel_rejected", { error: String(error) }, () => {}); clearInterval(timer); }
   };
   const timer = setInterval(poll, 25); poll(); return () => clearInterval(timer);
 }

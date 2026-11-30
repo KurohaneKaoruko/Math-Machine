@@ -1,0 +1,14 @@
+{
+  "original": "在实数域探索 x²−1 的根与性质；保留有限观察，不设自动完成条件。",
+  "variables": { "x": { "kind": "real" } },
+  "quantifiers": [],
+  "assumptions": [],
+  "degeneracies": [],
+  "ambiguities": [],
+  "goal": { "kind": "explore", "statement": "记录可核验观察和下一步探索，不将有限实验提升为完整证明", "obligations": ["original_domain", "open_exploration"] },
+  "operation": "equation",
+  "expression": { "kind": "operation", "op": "add", "args": [
+    { "kind": "operation", "op": "power", "args": [{ "kind": "symbol", "name": "x" }, { "kind": "integer", "value": "2" }] },
+    { "kind": "integer", "value": "-1" }
+  ] }
+}

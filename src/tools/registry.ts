@@ -9,6 +9,9 @@ import { reserve, settle } from "../runtime/budget.js";
 import { concurrencyFor } from "../runtime/concurrency.js";
 import { controlFor, combinedSignal } from "../runtime/control.js";
 import { fault } from "../runtime/fault.js";
+import { ResearchStore } from "../storage/research-store.js";
+import { researchMathRegistry } from "../research/math-tools.js";
+import { registerResearchRead } from "../research/read.js";
 
 export const MathRequestSchema = obj({
   operation: oneOf(["handshake", "evaluate", "solve", "verify_solution", "identity", "finite_check"]),
@@ -21,6 +24,8 @@ export const MathRequestSchema = obj({
 export interface ToolScope {
   runId: string; taskId: string; problemId: string; branchId: string; assumptions: string[]; seed: number;
   allowedTools: string[]; signal?: AbortSignal;
+  epochId?: string;
+  validityGeneration?: number;
 }
 export interface ToolDefinition {
   id: string; version: string; description: string; inputSchema: object; outputSchema: object;
@@ -61,7 +66,9 @@ export class ToolRegistry {
   }
 }
 
-export function mathRegistry(store: RunStore, options: { python?: string; limits?: Partial<WorkerLimits>; beforeExecution?: (scope: ToolScope, key: string) => string; afterExecution?: (id: string, succeeded: boolean) => void } = {}) {
+export interface MathRegistryOptions { python?: string; limits?: Partial<WorkerLimits>; beforeExecution?: (scope: ToolScope, key: string) => string; afterExecution?: (id: string, succeeded: boolean) => void }
+export function mathRegistry(store: RunStore | ResearchStore, options: MathRegistryOptions = {}): ToolRegistry {
+  if (store instanceof ResearchStore) { const registry = researchMathRegistry(store, options); registerResearchRead(store, registry); return registry; }
   const registry = new ToolRegistry(), artifacts = new ArtifactStore(store.directory, store.sanitize);
   registry.register({
     id: "math_calculate", version: WORKER_VERSION, description: "受限精确数学计算；JSON AST，不接受代码。返回真实 evidenceId；不授予最终可信等级。",

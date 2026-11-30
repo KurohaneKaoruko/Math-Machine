@@ -26,11 +26,12 @@ import { configuration } from "../runtime/recovery.js";
 import { WORKER_VERSION } from "../tools/worker.js";
 import { requireTaskScope } from "../verification/graph.js";
 import { redactor } from "../storage/redaction.js";
+import { configurationForOptions, type HarnessConfig } from "../runtime/config.js";
 export { makeTask } from "./tasks.js";
 
 export type ProblemInput = Omit<ProblemRevision, "schemaVersion" | "id" | "runId" | "version" | "parentId" | "source" | "mode">;
 export type DriverFactory = (task: Task, context: ReturnType<typeof projectContext>) => Driver;
-export interface SolveOptions { directory: string; problem: ProblemInput; driverFactory: DriverFactory; seed?: number; signal?: AbortSignal; unattended?: boolean; maxBranches?: number; domainChoices?: Parameters<typeof branchInterpretations>[3]; concurrency?: { roles: number; models: number; workers?: number }; maxPlanningRounds?: number; stagnationLimit?: number; budget?: BudgetConfig; activeTimeLimitMs?: number; deadline?: string; retry?: { maxAttempts: number; baseDelayMs: number }; control?: RunControl; onEvent?: (event: StoredEvent) => void; config?: unknown; redactEnvNames?: string[]; permissions?: Partial<Record<Role, string[]>>; runId?: string; strategy?: "multi" | "single" }
+export interface SolveOptions { directory: string; problem: ProblemInput; driverFactory: DriverFactory; seed?: number; signal?: AbortSignal; unattended?: boolean; maxBranches?: number; domainChoices?: Parameters<typeof branchInterpretations>[3]; concurrency?: { roles: number; models: number; workers?: number }; maxPlanningRounds?: number; stagnationLimit?: number; budget?: BudgetConfig; activeTimeLimitMs?: number; deadline?: string; retry?: { maxAttempts: number; baseDelayMs: number }; control?: RunControl; onEvent?: (event: StoredEvent) => void; config?: unknown; redactEnvNames?: string[]; permissions?: Partial<Record<Role, string[]>>; runId?: string; strategy?: "multi" | "single"; execution?: HarnessConfig["execution"] }
 const singleSessions = new WeakMap<RunStore, PiRoleSession>();
 
 export function contextFor(store: RunStore, task: Task, feedback?: unknown) {
@@ -175,6 +176,8 @@ export function failRun(store: RunStore, error: unknown, signal?: AbortSignal) {
 }
 
 export async function createRun(options: SolveOptions, mode: "solve" | "research") {
+  const config = configurationForOptions(options, "solve"), { provider: _provider, runRoot: _root, schemaVersion: _schema, interpretations, ...runtime } = config;
+  options = { ...options, ...runtime, config, domainChoices: interpretations };
   const budget = options.budget ?? defaultBudget(); validateBudget(budget);
   if (options.retry && (!Number.isSafeInteger(options.retry.maxAttempts) || options.retry.maxAttempts < 1 || options.retry.maxAttempts > 5 || !Number.isSafeInteger(options.retry.baseDelayMs) || options.retry.baseDelayMs < 0 || options.retry.baseDelayMs > 10000)) throw new Error("Invalid bounded retry policy");
   if (options.deadline && !Number.isFinite(Date.parse(options.deadline)) || options.activeTimeLimitMs !== undefined && (!Number.isSafeInteger(options.activeTimeLimitMs) || options.activeTimeLimitMs < 1)) throw new Error("Invalid deadline/active time limit");
@@ -189,7 +192,7 @@ export async function createRun(options: SolveOptions, mode: "solve" | "research
     const problem = createProblem(options.problem, runId, mode);
     const branch = parseRecord("Branch", { schemaVersion: 1, id: `${runId}-branch1`, runId, problemId: problem.id, version: 1, assumptions: problem.assumptions, coverage: "pending", validityStatus: "current" });
     store.initialize({ runId, identity: runtimeIdentity(), seed: options.seed ?? 1, maxBranches: options.maxBranches ?? 4, maxPlanningRounds: options.maxPlanningRounds ?? 2, stagnationLimit: options.stagnationLimit ?? 2, budget, concurrency: options.concurrency ?? { roles: 4, models: 2 }, inputDigest: digest(options.problem), originalInput: { text: options.problem.original, sha256: digest(options.problem.original) }, lifecycle: "created", mathematicalOutcome: "unresolved", terminationReason: null, problems: [problem], branches: [branch], tasks: [], plans: [], claims: [], reviews: [], attempts: [], evidence: [], artifacts: [], actions: [], roleSessions: [], acceptedClaimIds: [], answers: {} });
-    store.update("configuration_sealed", {}, s => { s.strategy = options.strategy ?? "multi"; s.config = options.config ?? null; s.permissions = options.permissions ?? null; s.redactEnvNames = options.redactEnvNames ?? []; s.retry = options.retry ?? { maxAttempts: 2, baseDelayMs: 50 }; s.activeTimeLimitMs = options.activeTimeLimitMs ?? null; s.deadline = options.deadline ?? null; s.toolVersions = { math_calculate: WORKER_VERSION }; s.configurationDigest = digest(configuration(s)); });
+    store.update("configuration_sealed", {}, s => { s.execution = "bounded"; s.strategy = options.strategy ?? "multi"; s.config = options.config ?? null; s.permissions = options.permissions ?? null; s.redactEnvNames = options.redactEnvNames ?? []; s.retry = options.retry ?? { maxAttempts: 2, baseDelayMs: 50 }; s.activeTimeLimitMs = options.activeTimeLimitMs ?? null; s.deadline = options.deadline ?? null; s.toolVersions = { math_calculate: WORKER_VERSION }; s.configurationDigest = digest(configuration(s)); });
     try {
       if (problem.ambiguities.length && options.unattended) branchInterpretations(store, problem, options.maxBranches, options.domainChoices);
       else if (problem.ambiguities.length) {
@@ -210,8 +213,8 @@ export async function createRun(options: SolveOptions, mode: "solve" | "research
 }
 
 export const solve = (options: SolveOptions) => createRun(options, "solve");
-export const research = (options: SolveOptions) => createRun(options, "research");
-export const singleSolve = (options: SolveOptions) => createRun({ ...options, strategy: "single" }, "solve");
+export { research } from "./research.js";
+export const singleSolve = (options: SolveOptions) => createRun({ ...options, strategy: "single", execution: { ...options.execution, mode: "bounded" } }, "solve");
 
 async function runSingleBranch(store: RunStore, branchId: string, options: Pick<SolveOptions, "driverFactory" | "signal">) {
   const initial = store.snapshot(), branch = initial.branches.find((b: any) => b.id === branchId);

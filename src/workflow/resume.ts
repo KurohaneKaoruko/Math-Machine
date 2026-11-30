@@ -11,7 +11,10 @@ import { RunControl, attachControl, combinedSignal } from "../runtime/control.js
 import { clockTransition, timeSignal, checkTime } from "../runtime/clock.js";
 import { watchControlChannel } from "../runtime/control-channel.js";
 import { redactor } from "../storage/redaction.js";
-export interface ResumeOptions { directory: string; driverFactory: DriverFactory; answers?: { domains: Record<string, Domain> }; signal?: AbortSignal; control?: RunControl; onEvent?: (event: StoredEvent) => void }
+import { runFormat } from "../storage/format.js";
+import { resumeContinuousResearch } from "./research-resume.js";
+import type { RunEvent } from "../api/types.js";
+export interface ResumeOptions { directory: string; driverFactory: DriverFactory; answers?: { domains: Record<string, Domain> }; resourceGrant?: unknown; signal?: AbortSignal; control?: RunControl; onEvent?: (event: Readonly<RunEvent>) => void }
 const AnswersSchema = obj({ domains: map(DomainSchema) });
 function validateAnswers(state: any, options: ResumeOptions) {
   if (!state.clarification) { if (options.answers) throw new Error("No clarification is awaiting answers"); return; }
@@ -25,6 +28,11 @@ function validateUnknownEffects(state: any) {
   if (unknown.length) throw new Error(`Manual reconciliation required for replay=never attempts: ${unknown.map((a: any) => a.id).join(",")}; no automatic replay is allowed`);
 }
 export async function resume(options: ResumeOptions) {
+  if (runFormat(options.directory) === 2) return resumeContinuousResearch(options);
+  return resumeBounded(options);
+}
+async function resumeBounded(options: ResumeOptions) {
+  if (options.resourceGrant) throw new Error("ResourceGrant requires schema 2 continuous research; schema 1 cannot be implicitly migrated");
   const inspect = new RunStore(options.directory, true);
   try { const { state } = validateRecovery(inspect); validateAnswers(state, options); validateUnknownEffects(state); } finally { inspect.close(); }
   const previous = new RunStore(options.directory, true); let secretNames: string[]; try { secretNames = previous.snapshot().redactEnvNames ?? []; } finally { previous.close(); }

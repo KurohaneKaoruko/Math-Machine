@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { arr, bool, compile, obj, oneOf, opt, str, int, type Static } from "@earendil-works/pi-schema";
 import { ExpressionSchema, PredicateSchema, RoleSchema, type Branch, type ClaimRevision, type Evidence, type ProblemRevision, type Review, type Role, type Task } from "../domain/schemas.js";
 import { executeRole, type Driver, type RoleOptions, type PiRoleSession } from "./runner.js";
+import type { AgendaItem, PublicReference, PublicResearchNote, ResearchRoute } from "../domain/research.js";
 
 const refs = () => arr(str({ minLength: 1 }), { maxItems: 64, uniqueItems: true });
 const texts = () => arr(str({ minLength: 1, maxLength: 20000 }), { maxItems: 64 });
@@ -40,6 +41,8 @@ export interface PublicContext {
   claims: ClaimRevision[]; evidence: Evidence[]; reviews: Review[];
   feedback?: unknown; capabilities?: unknown;
   lemmaGoals?: Record<string, unknown>;
+  research?: { originalProblem: ProblemRevision; references: PublicReference[]; dependencyTasks: Task[];
+    notes: { note: PublicResearchNote; current: boolean }[]; agenda: AgendaItem[]; route?: ResearchRoute };
 }
 
 /** 白名单投影，不接受或传播 Solver transcript、私有 thinking 或其它分支数据。 */
@@ -53,6 +56,7 @@ export function projectContext(context: PublicContext) {
     evidence: context.evidence.filter(e => same(e) && e.validityStatus === "current"),
     reviews: context.reviews.filter(same), feedback: context.feedback ?? null, capabilities: context.capabilities ?? [],
     lemmaGoals: Object.fromEntries(Object.entries(context.lemmaGoals ?? {}).filter(([id]) => context.claims.some(c => c.id === id && same(c) && c.validityStatus === "current"))),
+    ...(context.research ? { research: context.research } : {}),
   };
 }
 
@@ -66,9 +70,13 @@ export async function runRoleTask(options: {
   submit: (payload: any) => unknown | Promise<unknown>;
   onEvent?: RoleOptions["onEvent"]; beforeRequest?: RoleOptions["beforeRequest"];
   maxTurns?: number; maxOutputRepairs?: number;
+  cleanupTimeoutMs?: number;
   session?: PiRoleSession;
+  planSchema?: object;
 }) {
-  const task = options.context.task, role = task.role, definition = submissionFor[role];
+  const task = options.context.task, role = task.role, original = submissionFor[role];
+  if (options.planSchema && role !== "orchestrator") throw new Error("Only Planner may use a research plan schema");
+  const definition = { ...original, schema: options.planSchema ?? original.schema };
   let submitted = false;
   const submission: AgentTool<any> = {
     name: definition.name, label: definition.name, description: "提交结构化公开产物；无权限设置最终可信状态。成功后仅输出 {\"submitted\":true}。",
@@ -82,9 +90,10 @@ export async function runRoleTask(options: {
   const tools = options.tools ?? [];
   if (tools.some(t => t.name.startsWith("submit_"))) throw new Error("Role cannot acquire another role's submission tool");
   const result = await executeRole({
-    role, taskId: task.id, systemPrompt: ROLE_PROMPTS[role] + "\n使用提交工具完成任务；最后仅输出完整 JSON {\"submitted\":true}。",
+    role, taskId: task.id, systemPrompt: ROLE_PROMPTS[role] + (options.planSchema ? "\n持续研究须提交带当前路线版本和公开来源的诊断；停滞后引用具体失败和剩余义务，改变结构化方法或输入，不用重写标题冒充换路。冷却只针对路线，不代表原问题完成。" : "") + "\n使用提交工具完成任务；最后仅输出完整 JSON {\"submitted\":true}。",
     context: projectContext(options.context), driver: options.driver, tools: [...tools, submission], signal: options.signal,
     outputSchema: obj({ submitted: bool() }), maxTurns: options.maxTurns, maxOutputRepairs: options.maxOutputRepairs,
+    cleanupTimeoutMs: options.cleanupTimeoutMs,
     onEvent: options.onEvent, beforeRequest: options.beforeRequest, session: options.session,
   });
   if (!submitted || !(result.output as any).submitted) throw new Error("Agent ended without a validated domain submission");

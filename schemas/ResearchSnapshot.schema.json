@@ -1,0 +1,2627 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:math-machine:ResearchSnapshot:v2",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "stateVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "identity": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        }
+      ],
+      "$id": "urn:math-machine:json:v1"
+    },
+    "execution": {
+      "const": "continuous"
+    },
+    "lifecycle": {
+      "enum": [
+        "created",
+        "running",
+        "waiting_retry",
+        "awaiting_input",
+        "awaiting_resource",
+        "awaiting_capability",
+        "pausing",
+        "paused",
+        "cancelling",
+        "cancelled",
+        "completed",
+        "failed"
+      ]
+    },
+    "mathematicalOutcome": {
+      "enum": [
+        "unresolved",
+        "partial",
+        "established",
+        "refuted"
+      ]
+    },
+    "terminationReason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "suspensionReason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rootProblemId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "epochNumber": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "currentEpochId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "selectionOrdinal": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "controlVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "validityGeneration": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "authorizationVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "configurationDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "lastCommitHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "nextWakeAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lastProgressAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "clock": {
+      "type": "object",
+      "properties": {
+        "activeMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "runningSince": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "activeMs",
+        "runningSince"
+      ],
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "revisions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "epochs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "routes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tasks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "claims": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "evidence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "records",
+        "revisions",
+        "epochs",
+        "routes",
+        "tasks",
+        "claims",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "originalProblem": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "original": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        "mode": {
+          "enum": [
+            "solve",
+            "research"
+          ]
+        },
+        "source": {
+          "enum": [
+            "user",
+            "model_interpretation",
+            "clarification"
+          ]
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "integer",
+                  "rational",
+                  "real",
+                  "complex",
+                  "finite",
+                  "unspecified"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "maxItems": 20000,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "quantifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "variable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "kind": {
+                "enum": [
+                  "forall",
+                  "exists",
+                  "exists_unique"
+                ]
+              },
+              "domain": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "integer",
+                      "rational",
+                      "real",
+                      "complex",
+                      "finite",
+                      "unspecified"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "maxItems": 20000,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "variable",
+              "kind",
+              "domain"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 64
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "degeneracies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "ambiguities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "goal": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "one",
+                "all",
+                "exists",
+                "unique",
+                "prove",
+                "disprove",
+                "construct",
+                "explore"
+              ]
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100000
+            },
+            "obligations": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "maxItems": 1024
+            }
+          },
+          "required": [
+            "kind",
+            "statement",
+            "obligations"
+          ],
+          "additionalProperties": false
+        },
+        "expression": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "integer"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                  "maxLength": 1025
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "rational"
+                },
+                "numerator": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                  "maxLength": 1025
+                },
+                "denominator": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]*$",
+                  "maxLength": 1024
+                }
+              },
+              "required": [
+                "kind",
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "symbol"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "constant"
+                },
+                "name": {
+                  "const": "i"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "operation"
+                },
+                "op": {
+                  "enum": [
+                    "add",
+                    "multiply",
+                    "divide",
+                    "power",
+                    "negate"
+                  ]
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "urn:math-machine:expression:v1"
+                  },
+                  "minItems": 1,
+                  "maxItems": 32
+                }
+              },
+              "required": [
+                "kind",
+                "op",
+                "args"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "$id": "urn:math-machine:expression:v1"
+        },
+        "rhs": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "integer"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                  "maxLength": 1025
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "rational"
+                },
+                "numerator": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]*)$",
+                  "maxLength": 1025
+                },
+                "denominator": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]*$",
+                  "maxLength": 1024
+                }
+              },
+              "required": [
+                "kind",
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "symbol"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "constant"
+                },
+                "name": {
+                  "const": "i"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "operation"
+                },
+                "op": {
+                  "enum": [
+                    "add",
+                    "multiply",
+                    "divide",
+                    "power",
+                    "negate"
+                  ]
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "urn:math-machine:expression:v1"
+                  },
+                  "minItems": 1,
+                  "maxItems": 32
+                }
+              },
+              "required": [
+                "kind",
+                "op",
+                "args"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "$id": "urn:math-machine:expression:v1"
+        },
+        "predicate": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "prime"
+                },
+                "expression": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "integer"
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)$",
+                          "maxLength": 1025
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "rational"
+                        },
+                        "numerator": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)$",
+                          "maxLength": 1025
+                        },
+                        "denominator": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]*$",
+                          "maxLength": 1024
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "numerator",
+                        "denominator"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "symbol"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "constant"
+                        },
+                        "name": {
+                          "const": "i"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "operation"
+                        },
+                        "op": {
+                          "enum": [
+                            "add",
+                            "multiply",
+                            "divide",
+                            "power",
+                            "negate"
+                          ]
+                        },
+                        "args": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "urn:math-machine:expression:v1"
+                          },
+                          "minItems": 1,
+                          "maxItems": 32
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "op",
+                        "args"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "$id": "urn:math-machine:expression:v1"
+                }
+              },
+              "required": [
+                "kind",
+                "expression"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "equal",
+                    "not_equal",
+                    "less_than",
+                    "less_equal"
+                  ]
+                },
+                "left": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "integer"
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)$",
+                          "maxLength": 1025
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "rational"
+                        },
+                        "numerator": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)$",
+                          "maxLength": 1025
+                        },
+                        "denominator": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]*$",
+                          "maxLength": 1024
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "numerator",
+                        "denominator"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "symbol"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "constant"
+                        },
+                        "name": {
+                          "const": "i"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "operation"
+                        },
+                        "op": {
+                          "enum": [
+                            "add",
+                            "multiply",
+                            "divide",
+                            "power",
+                            "negate"
+                          ]
+                        },
+                        "args": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "urn:math-machine:expression:v1"
+                          },
+                          "minItems": 1,
+                          "maxItems": 32
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "op",
+                        "args"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "$id": "urn:math-machine:expression:v1"
+                },
+                "right": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "integer"
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)$",
+                          "maxLength": 1025
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "rational"
+                        },
+                        "numerator": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9][0-9]*)$",
+                          "maxLength": 1025
+                        },
+                        "denominator": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]*$",
+                          "maxLength": 1024
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "numerator",
+                        "denominator"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "symbol"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "constant"
+                        },
+                        "name": {
+                          "const": "i"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "operation"
+                        },
+                        "op": {
+                          "enum": [
+                            "add",
+                            "multiply",
+                            "divide",
+                            "power",
+                            "negate"
+                          ]
+                        },
+                        "args": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "urn:math-machine:expression:v1"
+                          },
+                          "minItems": 1,
+                          "maxItems": 32
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "op",
+                        "args"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "$id": "urn:math-machine:expression:v1"
+                }
+              },
+              "required": [
+                "kind",
+                "left",
+                "right"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "premises": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "prime"
+                  },
+                  "expression": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "integer"
+                          },
+                          "value": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)$",
+                            "maxLength": 1025
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "rational"
+                          },
+                          "numerator": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)$",
+                            "maxLength": 1025
+                          },
+                          "denominator": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]*$",
+                            "maxLength": 1024
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "numerator",
+                          "denominator"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "symbol"
+                          },
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "constant"
+                          },
+                          "name": {
+                            "const": "i"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "operation"
+                          },
+                          "op": {
+                            "enum": [
+                              "add",
+                              "multiply",
+                              "divide",
+                              "power",
+                              "negate"
+                            ]
+                          },
+                          "args": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "urn:math-machine:expression:v1"
+                            },
+                            "minItems": 1,
+                            "maxItems": 32
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "op",
+                          "args"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "$id": "urn:math-machine:expression:v1"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "expression"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "equal",
+                      "not_equal",
+                      "less_than",
+                      "less_equal"
+                    ]
+                  },
+                  "left": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "integer"
+                          },
+                          "value": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)$",
+                            "maxLength": 1025
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "rational"
+                          },
+                          "numerator": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)$",
+                            "maxLength": 1025
+                          },
+                          "denominator": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]*$",
+                            "maxLength": 1024
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "numerator",
+                          "denominator"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "symbol"
+                          },
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "constant"
+                          },
+                          "name": {
+                            "const": "i"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "operation"
+                          },
+                          "op": {
+                            "enum": [
+                              "add",
+                              "multiply",
+                              "divide",
+                              "power",
+                              "negate"
+                            ]
+                          },
+                          "args": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "urn:math-machine:expression:v1"
+                            },
+                            "minItems": 1,
+                            "maxItems": 32
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "op",
+                          "args"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "$id": "urn:math-machine:expression:v1"
+                  },
+                  "right": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "integer"
+                          },
+                          "value": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)$",
+                            "maxLength": 1025
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "rational"
+                          },
+                          "numerator": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9][0-9]*)$",
+                            "maxLength": 1025
+                          },
+                          "denominator": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]*$",
+                            "maxLength": 1024
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "numerator",
+                          "denominator"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "symbol"
+                          },
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "constant"
+                          },
+                          "name": {
+                            "const": "i"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "operation"
+                          },
+                          "op": {
+                            "enum": [
+                              "add",
+                              "multiply",
+                              "divide",
+                              "power",
+                              "negate"
+                            ]
+                          },
+                          "args": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "urn:math-machine:expression:v1"
+                            },
+                            "minItems": 1,
+                            "maxItems": 32
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "op",
+                          "args"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "$id": "urn:math-machine:expression:v1"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "left",
+                  "right"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 16
+        },
+        "searchRange": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "end": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "integer",
+                  "rational",
+                  "real",
+                  "complex",
+                  "finite",
+                  "unspecified"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "maxItems": 20000,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "parameterAssumptions": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "zero",
+              "nonzero"
+            ]
+          }
+        },
+        "operation": {
+          "enum": [
+            "equation",
+            "identity",
+            "predicate",
+            "construction",
+            "prose"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "runId",
+        "version",
+        "original",
+        "mode",
+        "source",
+        "variables",
+        "quantifiers",
+        "assumptions",
+        "degeneracies",
+        "ambiguities",
+        "goal",
+        "operation"
+      ],
+      "additionalProperties": false
+    },
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "problemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100000
+            },
+            "maxItems": 1024
+          },
+          "coverage": {
+            "enum": [
+              "pending",
+              "complete",
+              "partial",
+              "uncovered"
+            ]
+          },
+          "validityStatus": {
+            "enum": [
+              "current",
+              "stale",
+              "withdrawn"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "runId",
+          "problemId",
+          "version",
+          "assumptions",
+          "coverage",
+          "validityStatus"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 64
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "problemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "branchId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "role": {
+            "enum": [
+              "orchestrator",
+              "solver",
+              "skeptic",
+              "verifier"
+            ]
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "inputVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "inputDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "inputEvidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "allowedTools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "expectedOutput": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "executionStatus": {
+            "enum": [
+              "pending",
+              "blocked",
+              "running",
+              "succeeded",
+              "failed",
+              "timed_out",
+              "cancelled",
+              "unknown"
+            ]
+          },
+          "taskOutcome": {
+            "enum": [
+              "none",
+              "candidate_submitted",
+              "established",
+              "refuted",
+              "partial",
+              "unresolved",
+              "unavailable"
+            ]
+          },
+          "attemptIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "outputIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "runId",
+          "problemId",
+          "branchId",
+          "role",
+          "goal",
+          "planId",
+          "dependsOn",
+          "inputVersion",
+          "inputDigest",
+          "inputEvidenceIds",
+          "allowedTools",
+          "expectedOutput",
+          "executionStatus",
+          "taskOutcome",
+          "attemptIds",
+          "outputIds"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 128
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "problemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "branchId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "authorTaskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "derivation": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100000
+            },
+            "maxItems": 1024
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100000
+            },
+            "maxItems": 1024
+          },
+          "scope": {
+            "enum": [
+              "original_goal",
+              "lemma"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "candidate",
+              "observation",
+              "conjecture",
+              "open_question",
+              "established"
+            ]
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "reviewIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "verificationMethod": {
+            "enum": [
+              "none",
+              "empirical",
+              "exact-check",
+              "formal"
+            ]
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "problemVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "domain": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "checkedObligations": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100000
+                },
+                "maxItems": 1024
+              },
+              "missingObligations": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100000
+                },
+                "maxItems": 1024
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "problemVersion",
+              "domain",
+              "checkedObligations",
+              "missingObligations",
+              "complete"
+            ],
+            "additionalProperties": false
+          },
+          "reviewStatus": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "inconclusive"
+            ]
+          },
+          "validityStatus": {
+            "enum": [
+              "current",
+              "stale",
+              "withdrawn"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "runId",
+          "problemId",
+          "branchId",
+          "version",
+          "authorTaskId",
+          "statement",
+          "derivation",
+          "conditions",
+          "scope",
+          "kind",
+          "dependsOn",
+          "evidenceIds",
+          "reviewIds",
+          "verificationMethod",
+          "coverage",
+          "reviewStatus",
+          "validityStatus"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 128
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "problemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "branchId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "problemVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "method": {
+            "enum": [
+              "direct",
+              "cases",
+              "lemma",
+              "rewrite",
+              "counterexample",
+              "experiment",
+              "construction",
+              "other"
+            ]
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "urn:math-machine:json:v1"
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "urn:math-machine:json:v1"
+                }
+              }
+            ],
+            "$id": "urn:math-machine:json:v1"
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100000
+            },
+            "maxItems": 128,
+            "uniqueItems": true
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 128,
+            "uniqueItems": true
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "active",
+              "cooling",
+              "blocked",
+              "exhausted",
+              "satisfied"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "parentRouteId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reopenCondition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdOrdinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastSelectedOrdinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "stagnantRounds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nextWakeAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastProgressAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "runId",
+          "problemId",
+          "branchId",
+          "problemVersion",
+          "goal",
+          "method",
+          "parameters",
+          "assumptions",
+          "dependsOn",
+          "fingerprint",
+          "status",
+          "reason",
+          "parentRouteId",
+          "reopenCondition",
+          "createdOrdinal",
+          "lastSelectedOrdinal",
+          "attempts",
+          "stagnantRounds",
+          "nextWakeAt",
+          "lastProgressAt"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 128
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "problemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "branchId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "epochId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "routeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "authorTaskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "category": {
+            "enum": [
+              "derivation",
+              "experiment",
+              "failure",
+              "gap",
+              "next_step",
+              "summary"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "sourceRefs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "problem",
+                    "branch",
+                    "task",
+                    "plan",
+                    "claim",
+                    "review",
+                    "attempt",
+                    "evidence",
+                    "route",
+                    "epoch",
+                    "note"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "validityGeneration": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "version",
+                "sha256",
+                "validityGeneration"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 128
+          },
+          "validityGeneration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "runId",
+          "problemId",
+          "branchId",
+          "epochId",
+          "routeId",
+          "authorTaskId",
+          "category",
+          "summary",
+          "scope",
+          "sourceRefs",
+          "validityGeneration",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 128
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "kind": {
+            "enum": [
+              "input",
+              "resource",
+              "capability",
+              "configuration",
+              "integrity"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "requiredAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "affectedIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 128,
+            "uniqueItems": true
+          },
+          "sourceRefs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "problem",
+                    "branch",
+                    "task",
+                    "plan",
+                    "claim",
+                    "review",
+                    "attempt",
+                    "evidence",
+                    "route",
+                    "epoch",
+                    "note"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "validityGeneration": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "version",
+                "sha256",
+                "validityGeneration"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 128
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "runId",
+          "kind",
+          "reason",
+          "requiredAction",
+          "affectedIds",
+          "sourceRefs",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "global": {
+          "type": "object",
+          "properties": {
+            "planningRounds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "modelRequests": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "toolExecutions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "timeMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "costUsd": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "planningRounds",
+            "modelRequests",
+            "toolExecutions",
+            "tokens",
+            "timeMs",
+            "costUsd"
+          ],
+          "additionalProperties": false
+        },
+        "currentEpoch": {
+          "type": "object",
+          "properties": {
+            "planningRounds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "modelRequests": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "toolExecutions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "timeMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "costUsd": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "planningRounds",
+            "modelRequests",
+            "toolExecutions",
+            "tokens",
+            "timeMs",
+            "costUsd"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "global",
+        "currentEpoch"
+      ],
+      "additionalProperties": false
+    },
+    "history": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "cursor"
+      ],
+      "additionalProperties": false
+    },
+    "remainingObligations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      },
+      "maxItems": 128,
+      "uniqueItems": true
+    },
+    "coverageTruncated": {
+      "type": "boolean"
+    },
+    "validityPending": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "stateVersion",
+    "identity",
+    "execution",
+    "lifecycle",
+    "mathematicalOutcome",
+    "terminationReason",
+    "suspensionReason",
+    "rootProblemId",
+    "epochNumber",
+    "currentEpochId",
+    "selectionOrdinal",
+    "controlVersion",
+    "validityGeneration",
+    "authorizationVersion",
+    "configurationDigest",
+    "lastCommitHash",
+    "nextWakeAt",
+    "lastProgressAt",
+    "clock",
+    "counts",
+    "originalProblem",
+    "branches",
+    "tasks",
+    "claims",
+    "routes",
+    "notes",
+    "blockers",
+    "usage",
+    "history",
+    "remainingObligations",
+    "coverageTruncated",
+    "validityPending"
+  ],
+  "additionalProperties": false
+}

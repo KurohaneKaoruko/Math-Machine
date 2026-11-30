@@ -9,7 +9,7 @@
   "types": "./dist/src/api/index.d.ts",
   "exports": { ".": { "types": "./dist/src/api/index.d.ts", "import": "./dist/src/api/index.js" } },
   "bin": { "math-machine": "./dist/src/cli/main.js" },
-  "files": ["dist/src", "workers/math/worker.py", "workers/math/requirements.lock", "schemas", "configs/harness.mock.json", "examples/new-harness", "docs", "npm-shrinkwrap.json"],
+  "files": ["dist/src", "workers/math/worker.py", "workers/math/requirements.lock", "schemas", "configs/harness.mock.json", "configs/harness.continuous.mock.json", "examples/new-harness", "docs", "npm-shrinkwrap.json"],
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/export-schemas.mjs && node scripts/package-runtime.mjs",
     "test": "npm run test:unit && npm run test:mock && npm run test:integration",
@@ -17,6 +17,9 @@
     "test:mock": "npm run build && node scripts/test-tier.mjs mock",
     "test:integration": "npm run build && node scripts/test-tier.mjs integration",
     "test:live": "npm run build && node scripts/test-tier.mjs live",
+    "test:live:research": "npm run build && node scripts/test-tier.mjs live-research",
+    "test:endurance": "npm run build && node scripts/test-tier.mjs endurance",
+    "test:wallclock": "npm run build && node scripts/research-wallclock.mjs",
     "test:package": "npm run build && node scripts/check-package.mjs"
   },
   "dependencies": {

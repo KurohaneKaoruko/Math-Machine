@@ -20,7 +20,7 @@ export interface Snapshot { schemaVersion: 1; stateVersion: number; [key: string
 /** SQLite mode=ro 仍会写原目录的 shm；immutable 又会忽略活动 WAL。
  * 因而复制主库与 WAL（不复制 shm），前后检查文件身份／mtime／大小，
  * 在临时目录中进行 SQLite 的正常 WAL 读取。变动过快时有界失败，不返回半份快照。 */
-function readOnlyCopy(path: string) {
+export function readOnlyCopy(path: string) {
   const directory = mkdtempSync(join(existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir(), "mm-read-"));
   const stamp = (file: string) => {
     if (!existsSync(file)) return null;

@@ -7,6 +7,7 @@ export class RunLock {
   private readonly token = randomUUID();
   readonly path: string;
   constructor(directory: string) {
+    const directoryStat = lstatSync(directory); if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) throw new Error("Unsafe writer directory");
     this.path = join(directory, "writer.lock");
     for (let attempt = 0; attempt < 2; attempt++) {
       try {

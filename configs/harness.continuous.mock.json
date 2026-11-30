@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "runRoot": "../runs/continuous",
+  "provider": { "mode": "mock" },
+  "seed": 1,
+  "concurrency": { "roles": 4, "models": 2, "workers": 2 },
+  "maxBranches": 4,
+  "maxPlanningRounds": 2,
+  "stagnationLimit": 2,
+  "retry": { "maxAttempts": 2, "baseDelayMs": 50 },
+  "execution": {
+    "mode": "continuous",
+    "epoch": {
+      "planningRounds": 2,
+      "modelRequests": 48,
+      "toolExecutions": 24,
+      "activeTimeLimitMs": 120000,
+      "maxRoleTurns": 12,
+      "maxOutputRepairs": 1
+    },
+    "context": { "maxBytes": 65536, "maxRecords": 128 },
+    "storage": { "maxStorageBytes": null, "minFreeBytes": 67108864 },
+    "allowUnboundedSpend": false
+  }
+}
