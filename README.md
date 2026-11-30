@@ -10,6 +10,7 @@ Math Machine 是一个基于 Pi Agent 的数学求解与研究框架。它将问
 - **精确数学计算**：支持一定范围内的一元多项式与有理式求解、原式验根、代数恒等式检查和有限集合检验。
 - **可追溯的结果**：记录问题条件、分支、候选版本、工具调用与验证覆盖，便于检查结论的依据和仍未解决的部分。
 - **可恢复的运行**：支持等待澄清、暂停、取消与中断恢复，并对并发、重试、时间和资源预算进行控制。
+- **持续研究**：同一问题跨有限周期推进，保存公开记忆与失败经验；停滞换路，累计额度不足等待显式授权，只有原目标经独立核验才正常完成。
 - **可比较的实验**：提供固定题集评估和同预算的单 Agent 对照，用于研究不同协作策略的表现。
 
 ## 快速开始
@@ -69,12 +70,31 @@ Math Machine 以结构化 JSON 描述数学问题，包括变量、定义域、�
 | 命令 | 用途 |
 | --- | --- |
 | `solve` | 针对给定数学目标运行求解流程 |
-| `research` | 运行有界的探索与研究流程 |
+| `research` | 默认持续研究；`--execution bounded` 保留有限探索 |
 | `resume` | 补充澄清信息，或恢复可继续的运行 |
 | `inspect` | 查看运行状态、结论与记录 |
 | `evaluate` | 运行题集评估，可加入单 Agent 对照 |
 
 完整参数、配置和退出码见 [API 与命令行文档](docs/api-cli.md)。
+
+### 持续离线示例
+
+```sh
+# 有真实计时上限的公共 API 示例：暂停、检查、显式恢复、取消
+node examples/new-harness/continuous.mjs
+
+# 可决定的目标通常很快经数学门禁完成；结果使用 schemaVersion: 2
+node dist/src/cli/main.js research \
+  --problem-file examples/new-harness/equation.json \
+  --config configs/harness.continuous.mock.json --json
+
+# 显式保留旧有界策略；结果使用 schemaVersion: 1
+node dist/src/cli/main.js research \
+  --problem-file examples/new-harness/equation.json \
+  --config configs/harness.mock.json --execution bounded --json
+```
+
+长程 Mock 配置不设累计时长，但每个请求、角色和周期仍有上限；开放探索不会自动“成果足够即完成”，需要用户暂停／取消。原 `configs/harness.mock.json` 的显式 **120000ms 累计活动时间**原样保留。自动冷却不兑现 `handle.result`；暂停、外部输入／资源／能力等待及终态才返回。schema 2 的有界快照与 `readHistory` 分页取代无限数组，详情见[持续研究](docs/continuous-research.md)。这些离线示例不验证真实模型研究质量。
 
 ### JavaScript / TypeScript
 
