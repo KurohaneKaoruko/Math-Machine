@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.math-venv/
+.env
+runs/
+artifacts/
+dist/
+node_modules/
+configs/local.toml

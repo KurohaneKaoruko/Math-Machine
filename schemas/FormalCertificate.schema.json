@@ -1,0 +1,105 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "problemId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "problemVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "branchId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claimId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claimVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "normalizedProposition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "propositionSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "assumptionsSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "kernel": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executableSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "executableSha256"
+      ],
+      "additionalProperties": false
+    },
+    "attemptId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exitCode": {
+      "const": 0
+    },
+    "proofArtifactPath": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proofSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "checkedObligations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "problemId",
+    "problemVersion",
+    "branchId",
+    "claimId",
+    "claimVersion",
+    "normalizedProposition",
+    "propositionSha256",
+    "assumptionsSha256",
+    "kernel",
+    "attemptId",
+    "exitCode",
+    "proofArtifactPath",
+    "proofSha256",
+    "checkedObligations"
+  ],
+  "additionalProperties": false
+}

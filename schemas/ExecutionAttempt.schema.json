@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:math-machine:ExecutionAttempt:v1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "problemId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "branchId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "kind": {
+      "enum": [
+        "model",
+        "math_tool",
+        "domain_tool"
+      ]
+    },
+    "origin": {
+      "enum": [
+        "live",
+        "mock",
+        "real_tool"
+      ]
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "executionStatus": {
+      "enum": [
+        "pending",
+        "blocked",
+        "running",
+        "succeeded",
+        "failed",
+        "timed_out",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "replay": {
+      "enum": [
+        "safe",
+        "never"
+      ]
+    },
+    "parameters": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        }
+      ],
+      "$id": "urn:math-machine:json:v1"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        }
+      ],
+      "$id": "urn:math-machine:json:v1"
+    },
+    "startedAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "finishedAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "durationMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "inputTokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "outputTokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "usageKnown": {
+      "type": "boolean"
+    },
+    "costUsd": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reservedCostUsd": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "error": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "runId",
+    "problemId",
+    "branchId",
+    "taskId",
+    "kind",
+    "origin",
+    "key",
+    "executionStatus",
+    "replay",
+    "parameters",
+    "startedAt",
+    "usageKnown",
+    "costUsd",
+    "reservedCostUsd"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,1252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:math-machine:ProblemRevision:v1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "parentId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "original": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "mode": {
+      "enum": [
+        "solve",
+        "research"
+      ]
+    },
+    "source": {
+      "enum": [
+        "user",
+        "model_interpretation",
+        "clarification"
+      ]
+    },
+    "variables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "integer",
+              "rational",
+              "real",
+              "complex",
+              "finite",
+              "unspecified"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "maxItems": 20000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "quantifiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "variable": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "kind": {
+            "enum": [
+              "forall",
+              "exists",
+              "exists_unique"
+            ]
+          },
+          "domain": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "integer",
+                  "rational",
+                  "real",
+                  "complex",
+                  "finite",
+                  "unspecified"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "maxItems": 20000,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "variable",
+          "kind",
+          "domain"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 64
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      },
+      "maxItems": 1024
+    },
+    "degeneracies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      },
+      "maxItems": 1024
+    },
+    "ambiguities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      },
+      "maxItems": 1024
+    },
+    "goal": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "one",
+            "all",
+            "exists",
+            "unique",
+            "prove",
+            "disprove",
+            "construct",
+            "explore"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        "obligations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        }
+      },
+      "required": [
+        "kind",
+        "statement",
+        "obligations"
+      ],
+      "additionalProperties": false
+    },
+    "expression": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "integer"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)$",
+              "maxLength": 1025
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "rational"
+            },
+            "numerator": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)$",
+              "maxLength": 1025
+            },
+            "denominator": {
+              "type": "string",
+              "pattern": "^-?[1-9][0-9]*$",
+              "maxLength": 1024
+            }
+          },
+          "required": [
+            "kind",
+            "numerator",
+            "denominator"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "symbol"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "constant"
+            },
+            "name": {
+              "const": "i"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "operation"
+            },
+            "op": {
+              "enum": [
+                "add",
+                "multiply",
+                "divide",
+                "power",
+                "negate"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:math-machine:expression:v1"
+              },
+              "minItems": 1,
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "kind",
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "$id": "urn:math-machine:expression:v1"
+    },
+    "rhs": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "integer"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)$",
+              "maxLength": 1025
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "rational"
+            },
+            "numerator": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)$",
+              "maxLength": 1025
+            },
+            "denominator": {
+              "type": "string",
+              "pattern": "^-?[1-9][0-9]*$",
+              "maxLength": 1024
+            }
+          },
+          "required": [
+            "kind",
+            "numerator",
+            "denominator"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "symbol"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "constant"
+            },
+            "name": {
+              "const": "i"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "operation"
+            },
+            "op": {
+              "enum": [
+                "add",
+                "multiply",
+                "divide",
+                "power",
+                "negate"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:math-machine:expression:v1"
+              },
+              "minItems": 1,
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "kind",
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "$id": "urn:math-machine:expression:v1"
+    },
+    "predicate": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "prime"
+            },
+            "expression": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "integer"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)$",
+                      "maxLength": 1025
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "rational"
+                    },
+                    "numerator": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)$",
+                      "maxLength": 1025
+                    },
+                    "denominator": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]*$",
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "numerator",
+                    "denominator"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "symbol"
+                    },
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "constant"
+                    },
+                    "name": {
+                      "const": "i"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "operation"
+                    },
+                    "op": {
+                      "enum": [
+                        "add",
+                        "multiply",
+                        "divide",
+                        "power",
+                        "negate"
+                      ]
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "urn:math-machine:expression:v1"
+                      },
+                      "minItems": 1,
+                      "maxItems": 32
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "$id": "urn:math-machine:expression:v1"
+            }
+          },
+          "required": [
+            "kind",
+            "expression"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "equal",
+                "not_equal",
+                "less_than",
+                "less_equal"
+              ]
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "integer"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)$",
+                      "maxLength": 1025
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "rational"
+                    },
+                    "numerator": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)$",
+                      "maxLength": 1025
+                    },
+                    "denominator": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]*$",
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "numerator",
+                    "denominator"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "symbol"
+                    },
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "constant"
+                    },
+                    "name": {
+                      "const": "i"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "operation"
+                    },
+                    "op": {
+                      "enum": [
+                        "add",
+                        "multiply",
+                        "divide",
+                        "power",
+                        "negate"
+                      ]
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "urn:math-machine:expression:v1"
+                      },
+                      "minItems": 1,
+                      "maxItems": 32
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "$id": "urn:math-machine:expression:v1"
+            },
+            "right": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "integer"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)$",
+                      "maxLength": 1025
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "rational"
+                    },
+                    "numerator": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)$",
+                      "maxLength": 1025
+                    },
+                    "denominator": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]*$",
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "numerator",
+                    "denominator"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "symbol"
+                    },
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "constant"
+                    },
+                    "name": {
+                      "const": "i"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "operation"
+                    },
+                    "op": {
+                      "enum": [
+                        "add",
+                        "multiply",
+                        "divide",
+                        "power",
+                        "negate"
+                      ]
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "urn:math-machine:expression:v1"
+                      },
+                      "minItems": 1,
+                      "maxItems": 32
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "$id": "urn:math-machine:expression:v1"
+            }
+          },
+          "required": [
+            "kind",
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "premises": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "prime"
+              },
+              "expression": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "integer"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                        "maxLength": 1025
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "rational"
+                      },
+                      "numerator": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                        "maxLength": 1025
+                      },
+                      "denominator": {
+                        "type": "string",
+                        "pattern": "^-?[1-9][0-9]*$",
+                        "maxLength": 1024
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "symbol"
+                      },
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "constant"
+                      },
+                      "name": {
+                        "const": "i"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "operation"
+                      },
+                      "op": {
+                        "enum": [
+                          "add",
+                          "multiply",
+                          "divide",
+                          "power",
+                          "negate"
+                        ]
+                      },
+                      "args": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "urn:math-machine:expression:v1"
+                        },
+                        "minItems": 1,
+                        "maxItems": 32
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "op",
+                      "args"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "$id": "urn:math-machine:expression:v1"
+              }
+            },
+            "required": [
+              "kind",
+              "expression"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "equal",
+                  "not_equal",
+                  "less_than",
+                  "less_equal"
+                ]
+              },
+              "left": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "integer"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                        "maxLength": 1025
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "rational"
+                      },
+                      "numerator": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                        "maxLength": 1025
+                      },
+                      "denominator": {
+                        "type": "string",
+                        "pattern": "^-?[1-9][0-9]*$",
+                        "maxLength": 1024
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "symbol"
+                      },
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "constant"
+                      },
+                      "name": {
+                        "const": "i"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "operation"
+                      },
+                      "op": {
+                        "enum": [
+                          "add",
+                          "multiply",
+                          "divide",
+                          "power",
+                          "negate"
+                        ]
+                      },
+                      "args": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "urn:math-machine:expression:v1"
+                        },
+                        "minItems": 1,
+                        "maxItems": 32
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "op",
+                      "args"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "$id": "urn:math-machine:expression:v1"
+              },
+              "right": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "integer"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                        "maxLength": 1025
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "rational"
+                      },
+                      "numerator": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9][0-9]*)$",
+                        "maxLength": 1025
+                      },
+                      "denominator": {
+                        "type": "string",
+                        "pattern": "^-?[1-9][0-9]*$",
+                        "maxLength": 1024
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "numerator",
+                      "denominator"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "symbol"
+                      },
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "constant"
+                      },
+                      "name": {
+                        "const": "i"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "operation"
+                      },
+                      "op": {
+                        "enum": [
+                          "add",
+                          "multiply",
+                          "divide",
+                          "power",
+                          "negate"
+                        ]
+                      },
+                      "args": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "urn:math-machine:expression:v1"
+                        },
+                        "minItems": 1,
+                        "maxItems": 32
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "op",
+                      "args"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "$id": "urn:math-machine:expression:v1"
+              }
+            },
+            "required": [
+              "kind",
+              "left",
+              "right"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 16
+    },
+    "searchRange": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "integer",
+              "rational",
+              "real",
+              "complex",
+              "finite",
+              "unspecified"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "maxItems": 20000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "parameterAssumptions": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "zero",
+          "nonzero"
+        ]
+      }
+    },
+    "operation": {
+      "enum": [
+        "equation",
+        "identity",
+        "predicate",
+        "construction",
+        "prose"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "runId",
+    "version",
+    "original",
+    "mode",
+    "source",
+    "variables",
+    "quantifiers",
+    "assumptions",
+    "degeneracies",
+    "ambiguities",
+    "goal",
+    "operation"
+  ],
+  "additionalProperties": false
+}

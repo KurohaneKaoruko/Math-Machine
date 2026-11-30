@@ -1,0 +1,11 @@
+{
+  "original": "求 x²−1=0 的全部解；定义域尚未指定。",
+  "variables": { "x": { "kind": "unspecified" } },
+  "quantifiers": [], "assumptions": [], "degeneracies": [], "ambiguities": [],
+  "goal": { "kind": "all", "statement": "求指定域内的全部根", "obligations": [] },
+  "operation": "equation",
+  "expression": { "kind": "operation", "op": "add", "args": [
+    { "kind": "operation", "op": "power", "args": [{ "kind": "symbol", "name": "x" }, { "kind": "integer", "value": "2" }] },
+    { "kind": "integer", "value": "-1" }
+  ] }
+}

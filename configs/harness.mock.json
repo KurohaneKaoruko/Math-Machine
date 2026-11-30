@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "runRoot": "../runs/new-harness",
+  "provider": { "mode": "mock" },
+  "seed": 1,
+  "concurrency": { "roles": 4, "models": 2, "workers": 2 },
+  "maxBranches": 4,
+  "maxPlanningRounds": 2,
+  "stagnationLimit": 2,
+  "retry": { "maxAttempts": 2, "baseDelayMs": 50 },
+  "activeTimeLimitMs": 120000
+}

@@ -1,0 +1,432 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "runRoot": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "provider": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "mock"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "live"
+            },
+            "provider": {
+              "const": "openai"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "apiKeyEnv": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$",
+              "maxLength": 128
+            },
+            "maxOutputTokens": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 1000000
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "pricing": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "const": "openai"
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "checkedAt": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "validUntil": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cacheRead": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cacheWrite": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "output": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "reasoning": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "provider",
+                "model",
+                "source",
+                "checkedAt",
+                "validUntil",
+                "input",
+                "cacheRead",
+                "cacheWrite",
+                "output",
+                "reasoning"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "mode",
+            "provider",
+            "model",
+            "apiKeyEnv",
+            "maxOutputTokens",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "global": {
+          "type": "object",
+          "properties": {
+            "planningRounds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modelRequests": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "toolExecutions": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "timeMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "costUsd": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "planningRounds",
+            "modelRequests",
+            "toolExecutions",
+            "tokens",
+            "timeMs",
+            "costUsd"
+          ],
+          "additionalProperties": false
+        },
+        "branch": {
+          "type": "object",
+          "properties": {
+            "planningRounds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modelRequests": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "toolExecutions": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "timeMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "costUsd": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "planningRounds",
+            "modelRequests",
+            "toolExecutions",
+            "tokens",
+            "timeMs",
+            "costUsd"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "global",
+        "branch"
+      ],
+      "additionalProperties": false
+    },
+    "concurrency": {
+      "type": "object",
+      "properties": {
+        "roles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "models": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "workers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      },
+      "required": [
+        "roles",
+        "models",
+        "workers"
+      ],
+      "additionalProperties": false
+    },
+    "maxBranches": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "maxPlanningRounds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "stagnationLimit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "retry": {
+      "type": "object",
+      "properties": {
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "baseDelayMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "maxAttempts",
+        "baseDelayMs"
+      ],
+      "additionalProperties": false
+    },
+    "activeTimeLimitMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "deadline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unattended": {
+      "type": "boolean"
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "orchestrator": {
+          "type": "array",
+          "items": {
+            "const": "math_calculate"
+          },
+          "maxItems": 1,
+          "uniqueItems": true
+        },
+        "solver": {
+          "type": "array",
+          "items": {
+            "const": "math_calculate"
+          },
+          "maxItems": 1,
+          "uniqueItems": true
+        },
+        "skeptic": {
+          "type": "array",
+          "items": {
+            "const": "math_calculate"
+          },
+          "maxItems": 1,
+          "uniqueItems": true
+        },
+        "verifier": {
+          "type": "array",
+          "items": {
+            "const": "math_calculate"
+          },
+          "maxItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "orchestrator",
+        "solver",
+        "skeptic",
+        "verifier"
+      ],
+      "additionalProperties": false
+    },
+    "redactEnvNames": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "maxLength": 128
+      },
+      "maxItems": 64,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runRoot",
+    "provider"
+  ],
+  "additionalProperties": false
+}

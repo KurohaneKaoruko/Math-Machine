@@ -1,0 +1,13 @@
+export { solve, research, singleSolve, type SolveOptions, type ProblemInput, type DriverFactory } from "../workflow/solve.js";
+export { resume, type ResumeOptions } from "../workflow/resume.js";
+export { liveDriver, type LiveProviderConfig } from "../runtime/provider.js";
+export { demoDriverFactory } from "../agents/mock.js";
+export { type ProblemRevision, type ClaimRevision, type Review, type Evidence } from "../domain/schemas.js";
+export { startSolve, startResearch, startResume, type RunHandle } from "./handle.js";
+export { RunControl } from "../runtime/control.js";
+export { inspectRun as inspect, inspectEvents, requestControl } from "../runtime/control-channel.js";
+export { rebuildRunExports as rebuildExports } from "../storage/exports.js";
+export { defaultBudget, consumed, type BudgetConfig } from "../runtime/budget.js";
+export type { Snapshot, StoredEvent } from "../storage/store.js";
+export { parseConfig, parseProblemInput, configuredOptions, driverFactoryFor, HarnessConfigSchema, type HarnessConfig } from "../runtime/config.js";
+export { evaluate, type EvaluateOptions } from "../evaluation/evaluate.js";

@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:math-machine:Evidence:v1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "problemId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "branchId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "attemptId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "sourceTaskId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "toolVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "artifactPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "parameters": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        }
+      ],
+      "$id": "urn:math-machine:json:v1"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "urn:math-machine:json:v1"
+          }
+        }
+      ],
+      "$id": "urn:math-machine:json:v1"
+    },
+    "verificationMethod": {
+      "enum": [
+        "none",
+        "empirical",
+        "exact-check",
+        "formal"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "problemVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        "checkedObligations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "missingObligations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "problemVersion",
+        "domain",
+        "checkedObligations",
+        "missingObligations",
+        "complete"
+      ],
+      "additionalProperties": false
+    },
+    "validityStatus": {
+      "enum": [
+        "current",
+        "stale",
+        "withdrawn"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "runId",
+    "problemId",
+    "branchId",
+    "attemptId",
+    "sourceTaskId",
+    "tool",
+    "toolVersion",
+    "artifactPath",
+    "sha256",
+    "parameters",
+    "result",
+    "verificationMethod",
+    "coverage",
+    "validityStatus"
+  ],
+  "additionalProperties": false
+}

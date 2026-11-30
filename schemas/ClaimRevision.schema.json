@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:math-machine:ClaimRevision:v1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "problemId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "branchId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "parentId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "authorTaskId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "derivation": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      },
+      "maxItems": 1024
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100000
+      },
+      "maxItems": 1024
+    },
+    "scope": {
+      "enum": [
+        "original_goal",
+        "lemma"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "candidate",
+        "observation",
+        "conjecture",
+        "open_question",
+        "established"
+      ]
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "evidenceIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "reviewIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "verificationMethod": {
+      "enum": [
+        "none",
+        "empirical",
+        "exact-check",
+        "formal"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "problemVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        "checkedObligations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "missingObligations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "maxItems": 1024
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "problemVersion",
+        "domain",
+        "checkedObligations",
+        "missingObligations",
+        "complete"
+      ],
+      "additionalProperties": false
+    },
+    "reviewStatus": {
+      "enum": [
+        "pending",
+        "accepted",
+        "rejected",
+        "inconclusive"
+      ]
+    },
+    "validityStatus": {
+      "enum": [
+        "current",
+        "stale",
+        "withdrawn"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "runId",
+    "problemId",
+    "branchId",
+    "version",
+    "authorTaskId",
+    "statement",
+    "derivation",
+    "conditions",
+    "scope",
+    "kind",
+    "dependsOn",
+    "evidenceIds",
+    "reviewIds",
+    "verificationMethod",
+    "coverage",
+    "reviewStatus",
+    "validityStatus"
+  ],
+  "additionalProperties": false
+}
