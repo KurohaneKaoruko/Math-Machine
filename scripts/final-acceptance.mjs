@@ -34,7 +34,7 @@ const environments = tests.environments.map(environment => {
     const tap = readFileSync(join(tier.reportDirectory, `${tier.tier}.tap`), "utf8");
     assert.equal(Number(tap.match(/^# pass (\d+)$/m)?.[1]), tier.pass);
     for (const match of tap.matchAll(/^ok \d+ - (.+)$/gm)) if (!match[1].includes("# SKIP")) passed.add(match[1]);
-    if (tier.tier !== "live") { assert.equal(tier.skipped, 0); assert.ok(tier.pass > 0); }
+    if (!tier.tier.startsWith("live")) { assert.equal(tier.skipped, 0); assert.ok(tier.pass > 0); }
   }
   assert.equal(environment.platform, "linux");
   return { ...environment, passedNames: passed };

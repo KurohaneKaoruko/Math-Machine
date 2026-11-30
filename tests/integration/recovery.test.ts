@@ -24,7 +24,7 @@ test("unknown model intents keep their original reservation and a fresh attempt 
   const child = spawn(process.execPath, ["tests/fixtures/recovery-process.mjs", directory], { env: { ...process.env, NODE_ENV: "test", MATH_MACHINE_TEST_FAULT: "model_intent" }, stdio: "ignore" });
   await new Promise(r => child.on("exit", r)); const before = inspectRun(directory), id = before.attempts[0].id;
   const original = before.ledger.reservations.find((r: any) => r.id === before.attemptReservations[id]);
-  const state = await resume({ directory, driverFactory: demoDriverFactory }); assert.equal(state.mathematicalOutcome, "established", state.error);
+  const state = await resume({ directory, driverFactory: demoDriverFactory }); assert.ok(state.schemaVersion === 1); assert.equal(state.mathematicalOutcome, "established", state.error);
   assert.equal(state.attempts.find((a: any) => a.id === id).executionStatus, "unknown");
   const retained = state.ledger.reservations.find((r: any) => r.id === original.id);
   assert.equal(retained.status, "unknown"); assert.deepEqual(retained.charged, original.demand);
@@ -53,6 +53,6 @@ test("recovery creates fresh prompt-based Pi history from public state and never
       return driver.streamFn(model, transcript, request);
     } };
   } });
-  assert.equal(state.mathematicalOutcome, "established", state.error); assert.equal(fresh, true); assert.equal(state.evidence.find((e: any) => e.id === oldId).validityStatus, "stale");
+  assert.ok(state.schemaVersion === 1); assert.equal(state.mathematicalOutcome, "established", state.error); assert.equal(fresh, true); assert.equal(state.evidence.find((e: any) => e.id === oldId).validityStatus, "stale");
   assert.ok(!state.claims[0].evidenceIds.includes(oldId));
 });

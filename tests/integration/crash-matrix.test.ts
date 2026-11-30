@@ -19,7 +19,7 @@ test("real SIGKILL matrix covers intent, artifact, database and partial export b
       const reader = new RunStore(directory, true); try { assert.equal(exportStatus(reader).current, false); } finally { reader.close(); }
       rebuildRunExports(directory); state = inspectRun(directory); assert.equal(state.stateVersion, before.stateVersion);
     } else state = await resume({ directory, driverFactory: demoDriverFactory });
-    assert.equal(state.lifecycle, "completed", `${point}: ${state.error}`); assert.equal(state.mathematicalOutcome, "established", `${point}: ${state.error}`);
+    assert.ok(state.schemaVersion === 1); assert.equal(state.lifecycle, "completed", `${point}: ${state.error}`); assert.equal(state.mathematicalOutcome, "established", `${point}: ${state.error}`);
     assert.equal(state.claims.length, 1, point);
     const solveCount = state.attempts.filter((a: any) => a.kind === "math_tool" && a.parameters.operation === "solve").length;
     assert.equal(solveCount, ["tool_intent", "artifact_persisted"].includes(point) ? 2 : 1, point);

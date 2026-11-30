@@ -18,12 +18,12 @@ test("default API/CLI inspect is byte-for-byte read-only and cannot schedule wor
   assert.equal(inspectEvents(directory).length, state.stateVersion); assert.deepEqual(hashes(directory), before);
   const output = JSON.parse(execFileSync(process.execPath, ["dist/src/cli/main.js", "inspect", directory, "--json"], { encoding: "utf8" }));
   assert.equal(output.lifecycle, "awaiting_input"); assert.equal(output.attempts.length, 0); assert.deepEqual(hashes(directory), before);
-  requestControl(directory, "cancel"); const cancelled = inspect(directory); assert.equal(cancelled.lifecycle, "cancelled"); assert.equal(cancelled.attempts.length, 0); assert.notDeepEqual(hashes(directory), before);
+  requestControl(directory, "cancel"); const cancelled = inspect(directory); assert.ok(cancelled.schemaVersion === 1); assert.equal(cancelled.lifecycle, "cancelled"); assert.equal(cancelled.attempts.length, 0); assert.notDeepEqual(hashes(directory), before);
 });
 test("read-only copies include the active writer's committed WAL without modifying its auxiliary files", () => {
   const directory = mkdtempSync(join(tmpdir(), "mm-active-read-")), writer = new RunStore(directory);
   try {
     writer.initialize({ lifecycle: "running", value: 1 }); writer.update("latest", {}, s => { s.value = 2; });
-    const before = hashes(directory), snapshot = inspect(directory); assert.equal(snapshot.value, 2); assert.deepEqual(hashes(directory), before);
+    const before = hashes(directory), snapshot = inspect(directory); assert.ok(snapshot.schemaVersion === 1); assert.equal(snapshot.value, 2); assert.deepEqual(hashes(directory), before);
   } finally { writer.close(); }
 });

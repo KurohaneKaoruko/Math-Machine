@@ -33,7 +33,7 @@ for (const [label, command, fixtureId] of [["solve", "solve", "all-real-roots"],
   const problem = structuredClone(fixture.problem);
   if (label === "research") { problem.searchRange = { start: 0, end: 39 }; problem.goal = { kind: "explore", statement: "研究有限样本是否支持无限素性猜想", obligations: [] }; }
   const file = join(root, `${label}.problem.json`), directory = join(root, label); writeFileSync(file, JSON.stringify(problem, null, 2) + "\n");
-  execute(["dist/src/cli/main.js", command, "--problem-file", file, "--config", configPath, "--directory", directory, "--json"]);
+  execute(["dist/src/cli/main.js", command, "--problem-file", file, "--config", configPath, "--directory", directory, ...(command === "research" ? ["--execution", "bounded"] : []), "--json"]);
   const state = audit(label, directory, label === "solve" ? "established" : label === "research" ? "partial" : "refuted");
   if (label === "research") {
     assert.equal(state.acceptedClaimIds.length, 0); assert.deepEqual(new Set(state.claims.map(c => c.kind)), new Set(["observation", "conjecture", "open_question"]));

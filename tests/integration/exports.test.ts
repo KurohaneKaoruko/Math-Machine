@@ -14,7 +14,7 @@ test("all five exports identify one committed snapshot and rebuild never execute
   assert.match(readFileSync(join(directory, "report.md"), "utf8"), new RegExp(`状态版本：${state.stateVersion}`));
   const store = new RunStore(directory); store.update("export_interruption_fixture", {}, s => { s.nextSteps = ["保留最新状态，不采用旧导出"]; }); const version = store.snapshot().stateVersion; store.close();
   assert.equal(inspect(directory).exportStatus.current, false); assert.equal(inspect(directory).stateVersion, version);
-  rebuildExports(directory); assert.equal(inspect(directory).exportStatus.current, true); assert.equal(inspect(directory).attempts.length, 0); assert.equal(inspect(directory).stateVersion, version);
+  await rebuildExports(directory); const rebuilt = inspect(directory); assert.ok(rebuilt.schemaVersion === 1); assert.equal(rebuilt.exportStatus.current, true); assert.equal(rebuilt.attempts.length, 0); assert.equal(rebuilt.stateVersion, version);
   writeFileSync(join(directory, "report.md"), "incomplete export"); assert.equal(inspect(directory).exportStatus.current, false);
-  rebuildExports(directory); assert.equal(inspect(directory).exportStatus.current, true);
+  await rebuildExports(directory); assert.equal(inspect(directory).exportStatus.current, true);
 });

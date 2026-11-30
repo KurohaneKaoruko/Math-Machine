@@ -8,7 +8,7 @@ import { equation } from "../fixtures/problems.js";
 test("research preserves finite observations, conjectures, open questions and next steps without proving an infinite claim", async () => {
   const directory = mkdtempSync(join(tmpdir(), "mm-research-"));
   const problem: ProblemInput = { ...equation, original: "研究整数 n 的 n²+n+41 是否总为素数", variables: { n: { kind: "integer" } }, operation: "predicate", expression: undefined, searchRange: { start: 0, end: 39 }, predicate: { kind: "prime", expression: { kind: "operation", op: "add", args: [{ kind: "operation", op: "power", args: [{ kind: "symbol", name: "n" }, { kind: "integer", value: "2" }] }, { kind: "symbol", name: "n" }, { kind: "integer", value: "41" }] } }, goal: { kind: "explore", statement: "研究素性猜想", obligations: [] } }; delete problem.expression;
-  const state = await research({ directory, problem, driverFactory: demoDriverFactory });
+  const state = await research({ directory, problem, driverFactory: demoDriverFactory, execution: { mode: "bounded" } });
   assert.equal(state.lifecycle, "completed", state.error); assert.equal(state.problems[0].mode, "research");
   assert.equal(state.mathematicalOutcome, "partial"); assert.equal(state.acceptedClaimIds.length, 0);
   assert.deepEqual(new Set(state.claims.map((c: any) => c.kind)), new Set(["observation", "conjecture", "open_question"]));
