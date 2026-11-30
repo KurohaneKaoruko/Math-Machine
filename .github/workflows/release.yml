@@ -1,0 +1,142 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/release.json'
+      - '.github/releases/**'
+      - '.github/scripts/**'
+      - '.github/tests/**'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已有版本标签，例如 v0.1.0；不会创建或移动标签'
+        required: true
+        default: v0.1.0
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  MATH_MACHINE_LIVE: '0'
+  MATH_MACHINE_LIVE_RESEARCH: '0'
+
+jobs:
+  build:
+    name: 验收标签对应源码并打包
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      commit: ${{ steps.target.outputs.commit }}
+    steps:
+      - name: 读取本次自动化定义
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: automation
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 设置最低支持 Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.0.0'
+          package-manager-cache: false
+      - name: 检查发布自动化自身
+        run: node --test automation/.github/tests/release.test.mjs
+      - name: 解析并锁定已有标签
+        id: target
+        working-directory: automation
+        env:
+          RELEASE_INPUT_TAG: ${{ inputs.tag }}
+        run: node .github/scripts/release.mjs resolve
+      - name: 检出标签的精确提交，而不是 main 当前源码
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ steps.target.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - name: 设置独立数学环境
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: 安装锁定依赖
+        working-directory: source
+        run: |
+          mkdir -p /tmp/opencode "$RUNNER_TEMP/release-validation" "$RUNNER_TEMP/release-logs"
+          npm ci
+          python3 -m venv .math-venv
+          .math-venv/bin/python -m pip install --require-hashes -r workers/math/requirements.lock
+      - name: 完整离线回归与确定性耐久验收
+        working-directory: source
+        env:
+          MATH_MACHINE_TEST_REPORT_ROOT: ${{ runner.temp }}/release-validation
+          MATH_MACHINE_PYTHON: ${{ github.workspace }}/source/.math-venv/bin/python
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/release-logs/npm-test.log"
+          npm run test:endurance 2>&1 | tee "$RUNNER_TEMP/release-logs/endurance.log"
+      - name: 全新消费者与数学环境验收安装包
+        working-directory: source
+        run: node scripts/check-package.mjs --full > "$RUNNER_TEMP/package-result.json"
+      - name: 生成发布说明、版本证据与 SHA-256 校验和
+        env:
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.target.outputs.commit }}
+        run: |
+          node automation/.github/scripts/release.mjs stage \
+            "$GITHUB_WORKSPACE/source" "$RUNNER_TEMP/package-result.json" \
+            "$GITHUB_WORKSPACE/automation/.github/releases/$RELEASE_TAG.md" \
+            "$RUNNER_TEMP/release-assets" "$RELEASE_TAG" "$RELEASE_COMMIT" \
+            "$RUNNER_TEMP/release-validation"
+      - name: 传递已验收发布附件
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release-assets/
+          if-no-files-found: error
+          retention-days: 14
+      - name: 保留分层测试报告和故障诊断
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-validation
+          path: |
+            ${{ runner.temp }}/release-validation/
+            ${{ runner.temp }}/release-logs/
+            ${{ runner.temp }}/package-result.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: 通过内置令牌发布 GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: automation
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.0.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: release-assets
+          path: release-assets
+      - name: 核对标签、上传附件并发布；重复执行不覆盖已发布内容
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
+        run: node automation/.github/scripts/release.mjs publish release-assets "$RELEASE_TAG" "$RELEASE_COMMIT"
