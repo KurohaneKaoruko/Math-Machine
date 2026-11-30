@@ -1,0 +1,10 @@
+import { readFileSync, mkdirSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { solve, demoDriverFactory } from "../dist/src/api/index.js";
+import { defaultBudget, consumed } from "../dist/src/runtime/budget.js";
+const root = resolve(process.argv[2] ?? "artifacts/new-harness-demos"); mkdirSync(root, { recursive: true });
+const directory = join(root, `budget-${Date.now()}`), budget = defaultBudget(); budget.global.modelRequests = 4;
+const problem = JSON.parse(readFileSync(new URL("../examples/new-harness/equation.json", import.meta.url), "utf8"));
+const state = await solve({ directory, problem, budget, driverFactory: demoDriverFactory });
+if (state.terminationReason !== "budget_exhausted" || !state.claims.length || state.acceptedClaimIds.length) throw new Error("Expected budget-limited partial candidate");
+console.log(JSON.stringify({ directory, origin: "mock_roles+real_math_worker", lifecycle: state.lifecycle, mathematicalOutcome: state.mathematicalOutcome, terminationReason: state.terminationReason, claims: state.claims.length, usage: consumed(state), unknown: state.ledger.reservations.filter(r => r.status === "unknown"), reservations: state.ledger.reservations }, null, 2));

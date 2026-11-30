@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { solve, inspect, rebuildExports, demoDriverFactory } from "../../src/api/index.js";
+import { RunStore } from "../../src/storage/store.js";
+import { equation } from "../fixtures/problems.js";
+test("all five exports identify one committed snapshot and rebuild never executes or mutates domain work", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "mm-exports-"));
+  const state = await solve({ directory, problem: { ...equation, variables: { x: { kind: "unspecified" } } }, driverFactory: demoDriverFactory });
+  for (const file of ["result.json", "checkpoint.json", "manifest.json"]) assert.equal(JSON.parse(readFileSync(join(directory, file), "utf8")).stateVersion, state.stateVersion);
+  assert.equal(JSON.parse(readFileSync(join(directory, "events.jsonl"), "utf8").split("\n")[0]!).stateVersion, state.stateVersion);
+  assert.match(readFileSync(join(directory, "report.md"), "utf8"), new RegExp(`状态版本：${state.stateVersion}`));
+  const store = new RunStore(directory); store.update("export_interruption_fixture", {}, s => { s.nextSteps = ["保留最新状态，不采用旧导出"]; }); const version = store.snapshot().stateVersion; store.close();
+  assert.equal(inspect(directory).exportStatus.current, false); assert.equal(inspect(directory).stateVersion, version);
+  rebuildExports(directory); assert.equal(inspect(directory).exportStatus.current, true); assert.equal(inspect(directory).attempts.length, 0); assert.equal(inspect(directory).stateVersion, version);
+  writeFileSync(join(directory, "report.md"), "incomplete export"); assert.equal(inspect(directory).exportStatus.current, false);
+  rebuildExports(directory); assert.equal(inspect(directory).exportStatus.current, true);
+});

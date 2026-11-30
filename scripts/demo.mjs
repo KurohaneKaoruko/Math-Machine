@@ -1,0 +1,10 @@
+import { mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { solve, demoDriverFactory } from "../dist/src/api/index.js";
+const root = resolve(process.argv[2] ?? "artifacts/new-harness-demos");
+mkdirSync(root, { recursive: true });
+const directory = join(root, `solve-${Date.now()}`);
+const problem = { original: "在实数域求 x²−1=0 的全部解。", variables: { x: { kind: "real" } }, quantifiers: [], assumptions: [], degeneracies: [], ambiguities: [], goal: { kind: "all", statement: "求全部实根", obligations: ["original_domain", "all_solutions"] }, operation: "equation", expression: { kind: "operation", op: "add", args: [{ kind: "operation", op: "power", args: [{ kind: "symbol", name: "x" }, { kind: "integer", value: "2" }] }, { kind: "integer", value: "-1" }] } };
+const state = await solve({ directory, problem, driverFactory: demoDriverFactory, seed: 1 });
+console.log(JSON.stringify({ directory, runId: state.runId, lifecycle: state.lifecycle, mathematicalOutcome: state.mathematicalOutcome, origin: "mock_roles+real_math_worker", evidence: state.evidence.map(e => e.id) }, null, 2));
+if (state.lifecycle !== "completed" || state.mathematicalOutcome !== "established") process.exitCode = 1;

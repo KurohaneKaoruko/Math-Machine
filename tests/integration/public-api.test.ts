@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { tmpdir } from "node:os";
+test("an external ESM consumer imports only the public API and controls/subscribes/resumes a fresh Pi run", { timeout: 15000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "mm-consumer-")), entry = join(root, "consumer.mjs");
+  writeFileSync(entry, `import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startSolve, startResume, inspect, demoDriverFactory } from ${JSON.stringify(pathToFileURL(resolve("dist/src/api/index.js")).href)};
+const problem = JSON.parse(readFileSync(${JSON.stringify(resolve("examples/new-harness/equation.json"))}, 'utf8'));
+const directory = ${JSON.stringify(join(root, "run"))};
+const waiting = startSolve({ directory, problem: { ...problem, variables: { x: { kind: 'unspecified' } } }, driverFactory: demoDriverFactory });
+const events = []; waiting.subscribe(e => events.push(e));
+assert.equal((await waiting.result).lifecycle, 'awaiting_input'); assert.ok(events.length > 0);
+assert.equal(waiting.snapshot().runId, inspect(directory).runId); assert.ok(Object.isFrozen(waiting.snapshot().problems));
+const resumed = startResume({ directory, answers: { domains: { x: { kind: 'real' } } }, driverFactory: demoDriverFactory });
+let paused = false; const unsubscribe = resumed.subscribe(e => { if (!paused && e.type === 'role_started') { paused = true; resumed.pause(); } });
+assert.equal((await resumed.result).lifecycle, 'paused'); unsubscribe();
+const done = await startResume({ directory, driverFactory: demoDriverFactory }).result; assert.equal(done.mathematicalOutcome, 'established');
+console.log(JSON.stringify({ lifecycle: done.lifecycle, events: events.length }));`);
+  const result = await promisify(execFile)(process.execPath, [entry]);
+  assert.equal(JSON.parse(result.stdout).lifecycle, "completed");
+});

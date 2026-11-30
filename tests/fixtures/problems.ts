@@ -1,0 +1,2 @@
+import type { ProblemInput } from "../../src/api/index.js";
+export const equation: ProblemInput = { original: "在实数域求 x²−1=0 的全部解。", variables: { x: { kind: "real" } }, quantifiers: [], assumptions: [], degeneracies: [], ambiguities: [], goal: { kind: "all", statement: "求全部实根", obligations: ["original_domain", "all_solutions"] }, operation: "equation", expression: { kind: "operation", op: "add", args: [{ kind: "operation", op: "power", args: [{ kind: "symbol", name: "x" }, { kind: "integer", value: "2" }] }, { kind: "integer", value: "-1" }] } };
