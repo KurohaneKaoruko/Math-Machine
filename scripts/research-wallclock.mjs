@@ -17,7 +17,7 @@ if (!enabled) {
     const minutes = args.includes("--minutes") ? Number(args[args.indexOf("--minutes") + 1]) : 30;
     if (!Number.isFinite(minutes) || minutes < 30 || minutes > 1440) throw new Error("--minutes 必须为 30..1440；禁止把短运行标记为墙钟耐久通过");
     const targetMs = smoke ? 4000 : minutes * 60000, sliceMs = smoke ? 1200 : 75000;
-    const root = mkdtempSync(join(existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir(), "mm-wallclock-")), directory = join(root, "run"), startedAt = new Date().toISOString(), began = performance.now();
+    const root = mkdtempSync(join(process.env.TMPDIR || (existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir()), "mm-wallclock-")), directory = join(root, "run"), startedAt = new Date().toISOString(), began = performance.now();
     const config = parseConfig(JSON.parse(readFileSync(new URL("../configs/harness.continuous.mock.json", import.meta.url), "utf8"))); config.retry = { maxAttempts: 1, baseDelayMs: 0 };
     const problem = JSON.parse(readFileSync(new URL("../examples/new-harness/exploration.json", import.meta.url), "utf8"));
     let dispatches = 0, injectedFaults = 0, pauses = 0, resumes = 0, maxRssBytes = process.memoryUsage().rss; const samples = [], eventCounts = {};

@@ -1,0 +1,84 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "workspaceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "messageCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "verificationState": {
+      "enum": [
+        "unverified",
+        "candidate",
+        "computed",
+        "formal",
+        "stale",
+        "failed",
+        "unavailable"
+      ]
+    },
+    "citationIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "maxItems": 1024,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "workspaceId",
+    "createdAt",
+    "updatedAt",
+    "model",
+    "provider",
+    "messageCount",
+    "active",
+    "verificationState",
+    "citationIds"
+  ],
+  "additionalProperties": false
+}

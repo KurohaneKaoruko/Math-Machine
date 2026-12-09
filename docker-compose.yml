@@ -1,0 +1,40 @@
+services:
+  math-machine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: math-machine:0.1.0
+    init: true
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      MATH_MACHINE_WEB_HOST: "0.0.0.0"
+      MATH_MACHINE_WEB_PORT: "8787"
+      MATH_MACHINE_DATA_ROOT: "/data"
+      MATH_MACHINE_PYTHON: "/opt/math-venv/bin/python"
+      MATH_MACHINE_WEB_MAX_BODY_BYTES: "1048576"
+      MATH_MACHINE_WEB_MAX_SSE: "32"
+    ports:
+      - "127.0.0.1:${MATH_MACHINE_WEB_PORT:-8787}:8787"
+    volumes:
+      - math-machine-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=256m
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  math-machine-data:

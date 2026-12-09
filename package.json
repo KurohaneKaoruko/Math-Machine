@@ -4,12 +4,31 @@
   "private": true,
   "type": "module",
   "description": "Pi-native, auditable mathematical agent harness",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "main": "./dist/src/api/index.js",
   "types": "./dist/src/api/index.d.ts",
-  "exports": { ".": { "types": "./dist/src/api/index.d.ts", "import": "./dist/src/api/index.js" } },
-  "bin": { "math-machine": "./dist/src/cli/main.js" },
-  "files": ["dist/src", "workers/math/worker.py", "workers/math/requirements.lock", "schemas", "configs/harness.mock.json", "configs/harness.continuous.mock.json", "examples/new-harness", "docs", "npm-shrinkwrap.json"],
+  "exports": {
+    ".": {
+      "types": "./dist/src/api/index.d.ts",
+      "import": "./dist/src/api/index.js"
+    }
+  },
+  "bin": {
+    "math-machine": "./dist/src/cli/main.js"
+  },
+  "files": [
+    "dist/src",
+    "workers/math/worker.py",
+    "workers/math/requirements.lock",
+    "schemas",
+    "configs/harness.mock.json",
+    "configs/harness.continuous.mock.json",
+    "examples/new-harness",
+    "docs",
+    "npm-shrinkwrap.json"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/export-schemas.mjs && node scripts/package-runtime.mjs",
     "test": "npm run test:unit && npm run test:mock && npm run test:integration",
@@ -20,12 +39,15 @@
     "test:live:research": "npm run build && node scripts/test-tier.mjs live-research",
     "test:endurance": "npm run build && node scripts/test-tier.mjs endurance",
     "test:wallclock": "npm run build && node scripts/research-wallclock.mjs",
-    "test:package": "npm run build && node scripts/check-package.mjs"
+    "test:package": "npm run build && node scripts/check-package.mjs",
+    "test:browser:chat": "npm run build && node scripts/chat-browser-acceptance.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.7.0",
     "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-schema": "1.7.0"
+    "@earendil-works/pi-schema": "1.7.0",
+    "katex": "0.19.1",
+    "marked": "17.0.1"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

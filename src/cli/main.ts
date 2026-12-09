@@ -8,10 +8,12 @@ import { ResearchPersistenceError } from "../storage/research-capacity.js";
 import { installSigint } from "../runtime/control-channel.js";
 import { redactor } from "../storage/redaction.js";
 import { evaluate } from "../evaluation/evaluate.js";
+import { startWebServer } from "../web/server.js";
 const HELP = `math-machine solve|research --problem-file <json> --config <json> [--directory <path>] [--execution continuous|bounded] [--events-file <new-jsonl>] [--unattended] [--json]
 math-machine resume <run-id|directory> [--config <json>] [--answers <json>] [--resource-grant <json>] [--events-file <new-jsonl>] [--json]
 math-machine inspect <run-id|directory> [--config <json>] [--control pause|cancel | --rebuild-exports | --audit | --history-kind <kind> --cursor <cursor> --limit <1..128>] [--json]
-math-machine evaluate --suite <suite> --config <json> [--compare-baseline] [--live] [--json]`;
+math-machine evaluate --suite <suite> --config <json> [--compare-baseline] [--live] [--json]
+math-machine web [--host <address>] [--port <1..65535>] [--data-root <directory>]`;
 function readJson(path: string, limit = 1048576) {
   if (statSync(path).size > limit) throw new Error("JSON input file exceeds size limit");
   try { return JSON.parse(readFileSync(path, "utf8")); } catch { throw new Error("Invalid JSON input file"); }
@@ -28,7 +30,7 @@ export function exitCode(state: any) {
 export async function main(args = process.argv.slice(2)) {
   if (args.includes("--help") || !args.length) { console.log(HELP); return 0; }
   const command = args[0]!, flags: Record<string, string | boolean> = {}, positional: string[] = [];
-  const allowed: Record<string, string[]> = { solve: ["problem-file", "config", "directory", "unattended", "execution", "events-file", "json"], research: ["problem-file", "config", "directory", "unattended", "execution", "events-file", "json"], resume: ["config", "answers", "resource-grant", "events-file", "json"], inspect: ["config", "control", "json", "rebuild-exports", "history-kind", "cursor", "limit", "audit"], evaluate: ["suite", "config", "directory", "live", "compare-baseline", "json"] };
+  const allowed: Record<string, string[]> = { solve: ["problem-file", "config", "directory", "unattended", "execution", "events-file", "json"], research: ["problem-file", "config", "directory", "unattended", "execution", "events-file", "json"], resume: ["config", "answers", "resource-grant", "events-file", "json"], inspect: ["config", "control", "json", "rebuild-exports", "history-kind", "cursor", "limit", "audit"], evaluate: ["suite", "config", "directory", "live", "compare-baseline", "json"], web: ["host", "port", "data-root"] };
   if (!allowed[command]) throw new Error(`Unsupported command; ${HELP}`);
   for (let i = 1; i < args.length; i++) {
     const arg = args[i]!;
@@ -36,6 +38,18 @@ export async function main(args = process.argv.slice(2)) {
     const name = arg.slice(2); if (!allowed[command]!.includes(name) || name in flags) throw new Error("Unknown or duplicate CLI option");
     if (["json", "unattended", "rebuild-exports", "live", "compare-baseline", "audit"].includes(name)) flags[name] = true;
     else { const value = args[++i]; if (!value || value.startsWith("--")) throw new Error("Missing CLI option value"); flags[name] = value; }
+  }
+  if (command === "web") {
+    if (positional.length) throw new Error("web does not accept positional arguments");
+    const port = flags.port === undefined ? undefined : Number(flags.port);
+    if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65535)) throw new Error("--port must be an integer from 0 to 65535");
+    const server = await startWebServer({ host: typeof flags.host === "string" ? flags.host : undefined, port, dataRoot: typeof flags["data-root"] === "string" ? resolve(flags["data-root"] as string) : undefined });
+    const address = server.address(); console.log(`Math Machine Web listening on http://${address.host}:${address.port}`);
+    await new Promise<void>(resolveStop => {
+      const stop = () => { void server.close().finally(resolveStop); };
+      process.once("SIGINT", stop); process.once("SIGTERM", stop);
+    });
+    return 0;
   }
   const config = typeof flags.config === "string" ? configFile(resolve(flags.config)) : undefined;
   if (flags.execution && !["continuous", "bounded"].includes(String(flags.execution))) throw new Error("--execution must be continuous or bounded");

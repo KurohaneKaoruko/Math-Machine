@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Math Machine · 数学助手</title>
+  <link rel="stylesheet" href="/vendor/katex.min.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="chat-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Math Machine 首页"><span class="brand-mark">∑</span><span>Math Machine</span></a>
+      <button id="new-chat" class="new-chat"><span>＋</span> 新建对话</button>
+      <div class="sidebar-section">
+        <div class="section-label"><span>对话</span><button id="refresh-sessions" class="quiet-button" type="button" aria-label="刷新会话">↻</button></div>
+        <label class="session-search-wrap"><span aria-hidden="true">⌕</span><input id="session-search" type="search" placeholder="搜索对话" aria-label="搜索历史对话" aria-controls="session-list"></label>
+        <nav id="session-list" class="session-list" aria-label="会话列表"></nav>
+        <p id="session-list-status" class="session-list-status" role="status" hidden></p>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-menu-wrap">
+        <button id="sidebar-menu-trigger" class="sidebar-menu-trigger" type="button" aria-expanded="false" aria-controls="sidebar-menu">
+          <span class="sidebar-menu-icon" aria-hidden="true">⚙</span>
+          <span class="sidebar-menu-label"><strong>设置与模型</strong><small><span class="status-dot" id="sidebar-status-dot"></span><span id="sidebar-status">尚未配置模型</span></small></span>
+          <span class="sidebar-menu-chevron" aria-hidden="true">⌃</span>
+        </button>
+        <div id="sidebar-menu" class="sidebar-menu" role="menu" hidden>
+          <button id="open-settings" type="button" role="menuitem"><span>模型与提供商</span><small>连接与模型目录</small></button>
+          <button id="open-app-settings" type="button" role="menuitem"><span>设置</span><small>应用偏好</small></button>
+          <button id="theme-toggle" type="button" role="menuitem" aria-checked="false"><span>外观</span><small id="theme-label">浅色</small></button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div><span class="eyebrow">PI AGENT · MATH WORKBENCH</span><h1>数学助手</h1></div>
+         <div class="top-actions"><select id="active-model" class="model-picker" aria-label="当前模型" disabled><option>先添加模型提供商</option></select></div>
+      </header>
+
+        <section id="chat-view" class="chat-view scroll-region" tabindex="0" aria-label="对话内容" aria-live="polite">
+        <div id="welcome" class="welcome">
+          <div class="welcome-orbit"><span>∫</span><i>＋</i><b>π</b></div>
+          <p class="eyebrow">THINK CLEARLY. CHECK EXACTLY.</p>
+          <h2>今天想解决什么数学问题？</h2>
+          <p class="welcome-copy">从一道题、一个证明思路或一个概念开始。需要精确计算时，助手可以调用本地数学工具。</p>
+          <div class="suggestions" aria-label="示例问题，填入后确认发送" title="将示例填入输入框，不会立即发送">
+            <button class="suggestion" data-prompt="请解释如何求解 x² − 1 = 0，并核验全部实数根。"><span>◇</span><strong>解方程</strong><small>求解并核验 x² − 1 = 0</small></button>
+            <button class="suggestion" data-prompt="请用直观例子解释为什么素数有无穷多个。"><span>∞</span><strong>理解证明</strong><small>素数为什么有无穷多个？</small></button>
+            <button class="suggestion" data-prompt="求 1 到 100 之间所有平方数的和，并说明计算方法。"><span>∑</span><strong>精确计算</strong><small>计算有限和并解释步骤</small></button>
+          </div>
+        </div>
+        <div id="messages" class="messages" hidden></div>
+      </section>
+
+       <aside class="research-sidebar scroll-region" tabindex="0" aria-label="研究状态">
+         <section class="research-card">
+           <div class="card-heading"><span class="eyebrow">RESEARCH</span><span id="research-state" class="state-badge">未开始</span></div>
+           <h2>研究进度</h2><p id="research-progress">从对话开始一个问题；计划、子任务和预算将在这里显示。</p>
+           <div id="plan-summary" class="plan-summary" hidden></div>
+         </section>
+         <section class="research-card">
+           <div class="card-heading"><span class="eyebrow">EVIDENCE</span><span id="verification-state" class="state-badge muted">未验证</span></div>
+           <h2>来源与验证</h2><div id="evidence-list" class="evidence-list"><p class="empty-state">尚无来源或形式化校验结果。</p></div>
+         </section>
+         <section class="research-card document-card">
+           <div class="card-heading"><span class="eyebrow">DOCUMENTS</span><span class="state-badge muted">草稿</span></div>
+            <h2>研究文档</h2><p>对话中保存的计划、证明草稿和实验记录会出现在这里。</p><button id="save-document" class="secondary-button save-document" type="button" disabled>保存对话为草稿</button><div id="document-list" class="document-list"><p class="empty-state">尚无研究文档。</p></div>
+         </section>
+       </aside>
+
+       <footer class="composer-area">
+        <button id="jump-latest" class="secondary-button jump-latest" type="button" hidden>↓ 回到最新回复</button>
+        <form id="chat-form" class="composer">
+          <textarea id="message-input" rows="1" maxlength="8000" placeholder="输入数学问题…" aria-label="输入数学问题" aria-describedby="draft-status"></textarea>
+          <div class="composer-bottom"><span>回答可能有误；计算证据不等于完整证明。</span><div><button type="button" id="stop-generation" class="stop-button" hidden>停止</button><button type="submit" id="send-message" class="send-button" aria-label="发送消息" disabled>↑</button></div></div>
+        </form>
+        <div class="composer-meta"><span id="draft-status" role="status">Enter 发送 · Shift+Enter 换行</span><span id="message-count">0 / 8000</span></div>
+        <div class="chat-flow"><span id="chat-flow-status" role="status" hidden></span><button id="retry-session" class="record-link-button" type="button" hidden>重试读取对话</button></div>
+         <p id="chat-error" class="chat-error" role="alert" hidden></p>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-heading"><div><span class="eyebrow">MODEL ROUTER</span><h2 id="settings-title">模型与提供商</h2></div><button type="button" id="close-settings" class="icon-button" aria-label="关闭">×</button></div>
+    <p class="settings-copy">管理连接和可用模型。API Key 仅保存在服务进程内存，服务重启后需重新填写；获取模型列表不会发起推理。</p>
+    <div id="provider-manager-layout" class="provider-manager-layout">
+      <aside class="provider-nav-pane" aria-label="提供商列表">
+        <div class="provider-nav-heading"><h3>提供商</h3><button id="add-provider-open" class="secondary-button" type="button">＋ 添加</button></div>
+        <nav id="provider-list" class="provider-list" aria-live="polite"></nav>
+      </aside>
+      <section id="provider-detail" class="provider-detail scroll-region" tabindex="0" aria-label="提供商详情" aria-live="polite"><p class="provider-empty">正在读取提供商…</p></section>
+    </div>
+    <section id="provider-form-card" class="provider-form-card" hidden>
+      <div class="provider-form-heading"><h3>添加提供商</h3><button id="cancel-add-provider" class="quiet-button" type="button">返回列表</button></div>
+      <form id="provider-form" class="provider-form">
+        <label>快速连接<select id="provider-preset"><option value="custom" data-name="自定义兼容服务" data-api="openai-completions" data-base="" data-key="true">自定义 / 兼容网关</option><option value="openai" data-name="OpenAI" data-api="openai-responses" data-base="https://api.openai.com/v1" data-key="true">OpenAI</option><option value="anthropic" data-name="Anthropic" data-api="anthropic-messages" data-base="https://api.anthropic.com" data-key="true">Anthropic</option><option value="google" data-name="Google Gemini" data-api="google-generative-ai" data-base="https://generativelanguage.googleapis.com/v1beta" data-key="true">Google Gemini</option><option value="mistral" data-name="Mistral" data-api="mistral-conversations" data-base="https://api.mistral.ai" data-key="true">Mistral</option><option value="openrouter" data-name="OpenRouter" data-api="openai-completions" data-base="https://openrouter.ai/api/v1" data-key="true">OpenRouter</option><option value="deepseek" data-name="DeepSeek" data-api="openai-completions" data-base="https://api.deepseek.com/v1" data-key="true">DeepSeek</option><option value="groq" data-name="Groq" data-api="openai-completions" data-base="https://api.groq.com/openai/v1" data-key="true">Groq</option><option value="xai" data-name="xAI" data-api="openai-completions" data-base="https://api.x.ai/v1" data-key="true">xAI</option><option value="together" data-name="Together AI" data-api="openai-completions" data-base="https://api.together.xyz/v1" data-key="true">Together AI</option><option value="ollama" data-name="Ollama" data-api="openai-completions" data-base="http://localhost:11434/v1" data-key="false">Ollama（本地）</option><option value="lm-studio" data-name="LM Studio" data-api="openai-completions" data-base="http://localhost:1234/v1" data-key="false">LM Studio（本地）</option></select></label>
+        <label>显示名称<input id="provider-name" type="text" placeholder="例如 OpenAI、公司网关" maxlength="100" required></label>
+        <label>API 地址<input id="provider-base-url" type="url" placeholder="https://host.example/v1" required></label>
+        <label>API Key<input id="provider-api-key" type="password" placeholder="留空仅适用于本地免认证服务" autocomplete="new-password"></label>
+        <label class="provider-checkbox"><input id="provider-no-key" type="checkbox"> 本地服务无需 API Key</label>
+        <details class="provider-advanced"><summary>高级设置</summary><div class="provider-form-grid">
+          <label>API 协议<select id="provider-api"><option value="openai-responses" data-base="https://api.openai.com/v1">OpenAI Responses</option><option value="openai-completions" data-base="https://api.openai.com/v1" selected>OpenAI Chat Completions 兼容</option><option value="anthropic-messages" data-base="https://api.anthropic.com">Anthropic Messages</option><option value="google-generative-ai" data-base="https://generativelanguage.googleapis.com/v1beta">Google Gemini</option><option value="mistral-conversations" data-base="https://api.mistral.ai/v1">Mistral Conversations</option></select></label>
+          <label>单次回复上限<input id="provider-max-tokens" type="number" min="16" max="8192" value="2048" required></label>
+        </div></details>
+        <div class="provider-detail-actions"><button id="add-provider" type="submit" class="primary-button">保存并配置模型</button></div>
+      </form>
+    </section>
+    <p id="settings-error" class="chat-error" role="alert" hidden></p>
+  </dialog>
+
+  <dialog id="app-settings-dialog" class="settings-dialog app-settings-dialog" aria-labelledby="app-settings-title">
+    <div class="dialog-heading"><div><span class="eyebrow">PREFERENCES</span><h2 id="app-settings-title">设置</h2></div><button type="button" id="close-app-settings" class="icon-button" aria-label="关闭设置">×</button></div>
+    <section class="app-setting-section">
+      <div><strong>外观主题</strong><p>选择适合当前环境的显示主题。</p></div>
+      <button id="settings-theme-toggle" class="secondary-button" type="button" aria-pressed="false">切换到深色</button>
+    </section>
+    <section class="app-setting-section">
+      <div><strong>模型凭据</strong><p>API Key 仅保存在服务进程内存中；服务重启后需重新填写。</p></div>
+      <button id="settings-manage-providers" class="secondary-button" type="button">管理模型</button>
+    </section>
+    <p class="settings-copy">Math Machine · 0.1.0</p>
+  </dialog>
+
+  <dialog id="research-detail-dialog" class="settings-dialog research-detail-dialog" aria-labelledby="research-detail-title">
+    <div class="dialog-heading"><div><span class="eyebrow">RESEARCH RECORDS</span><h2 id="research-detail-title">研究详情</h2></div><button type="button" id="close-research-detail" class="icon-button" aria-label="关闭研究详情">×</button></div>
+    <button type="button" id="research-detail-back" class="record-link-button" hidden>← 返回上一条记录</button>
+    <p class="settings-copy">读取记录不启动模型或重新执行工具；保存修改会创建文档新版本。执行完成不等于数学证明。</p>
+    <p id="research-detail-error" class="chat-error" role="alert" hidden></p>
+    <div id="research-detail-body" class="research-detail-body"></div>
+  </dialog>
+  <script type="module" src="/chat.js"></script>
+</body>
+</html>

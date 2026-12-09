@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "properties": {
+    "projectRoot": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "executable": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "projectVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "toolVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "command": {
+      "enum": [
+        "lean-file",
+        "lake-build"
+      ]
+    },
+    "entryFile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 600000
+    },
+    "maxOutputBytes": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 16777216
+    }
+  },
+  "required": [
+    "projectRoot",
+    "executable",
+    "projectVersion",
+    "toolVersion",
+    "command",
+    "timeoutMs",
+    "maxOutputBytes"
+  ],
+  "additionalProperties": false
+}

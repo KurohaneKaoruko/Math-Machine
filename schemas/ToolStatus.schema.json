@@ -1,0 +1,10 @@
+{
+  "enum": [
+    "idle",
+    "running",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "unavailable"
+  ]
+}

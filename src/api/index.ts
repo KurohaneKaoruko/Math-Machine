@@ -9,7 +9,7 @@ export { demoDriverFactory } from "../agents/mock.js";
 export { type ProblemRevision, type ClaimRevision, type Review, type Evidence } from "../domain/schemas.js";
 export { startSolve, startResearch, startResume, type RunHandle } from "./handle.js";
 export { RunControl } from "../runtime/control.js";
-export { inspect, inspectEvents, requestControl, readHistory, readConfiguration, rebuildExports, auditResearch, audit } from "./inspection.js";
+export { inspect, inspectEvents, requestControl, readHistory, readConfiguration, readReport, validateResourceGrant, rebuildExports, auditResearch, audit } from "./inspection.js";
 export { defaultBudget, consumed, type BudgetConfig } from "../runtime/budget.js";
 export type { Snapshot, StoredEvent } from "../storage/store.js";
 export { parseConfig, parseProblemInput, configuredOptions, driverFactoryFor, HarnessConfigSchema, type HarnessConfig } from "../runtime/config.js";

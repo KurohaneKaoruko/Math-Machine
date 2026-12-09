@@ -1,0 +1,11 @@
+{
+  "enum": [
+    "unverified",
+    "candidate",
+    "computed",
+    "formal",
+    "stale",
+    "failed",
+    "unavailable"
+  ]
+}

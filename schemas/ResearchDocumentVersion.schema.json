@@ -1,0 +1,147 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "documentId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 4096,
+            "uniqueItems": true
+          },
+          "citationIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "maxItems": 4096,
+            "uniqueItems": true
+          },
+          "verificationState": {
+            "enum": [
+              "unverified",
+              "candidate",
+              "computed",
+              "formal",
+              "stale",
+              "failed",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "evidenceIds",
+          "citationIds",
+          "verificationState"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 4096
+    },
+    "evidenceIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "maxItems": 4096,
+      "uniqueItems": true
+    },
+    "citationIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "maxItems": 4096,
+      "uniqueItems": true
+    },
+    "verificationState": {
+      "enum": [
+        "unverified",
+        "candidate",
+        "computed",
+        "formal",
+        "stale",
+        "failed",
+        "unavailable"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "documentId",
+    "version",
+    "author",
+    "body",
+    "createdAt",
+    "evidenceIds",
+    "citationIds",
+    "verificationState"
+  ],
+  "additionalProperties": false
+}

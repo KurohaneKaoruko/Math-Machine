@@ -1,0 +1,15 @@
+.git
+.opencode
+.math-venv
+node_modules
+dist
+runs
+artifacts
+__pycache__
+*.pyc
+*.sqlite
+*.sqlite-*
+.env
+openspec/changes
+tests/live
+tests/endurance
