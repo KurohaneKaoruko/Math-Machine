@@ -161,7 +161,7 @@ export async function withRecoveredResearch<T>(directory: string, operation: (st
     const inspect = new ResearchStore(directory, { readOnly: true }); let recovery: ReturnType<typeof validateResearchRecovery>, storage;
     try { recovery = validateResearchRecovery(inspect, options); storage = options.resourceGrant === undefined ? recovery.policy.storage : previewResourceGrant(inspect, options.resourceGrant).storage; } finally { inspect.close(); }
     const names = [...(recovery.config.redactEnvNames ?? []), ...(recovery.config.provider.mode === "live" ? [recovery.config.provider.apiKeyEnv] : [])];
-    options.signal?.throwIfAborted(); writer = new ResearchStore(directory, { storage, sanitize: redactor(names.map(name => process.env[name] ?? ""), process.env, { truncatePublicText: false }) });
+    options.signal?.throwIfAborted(); writer = new ResearchStore(directory, { storage, sanitize: redactor(names.map(name => process.env[name] ?? ""), process.env, { truncatePublicText: false, preserveStructuralPaths: true }) });
     validateResearchRecovery(writer, options); if (options.resourceGrant !== undefined) applyResourceGrant(writer, options.resourceGrant); await reconcileResearchRecovery(writer, options);
     return await operation(writer, recovery);
   } finally { writer?.close(); lock.release(); }

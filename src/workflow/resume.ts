@@ -36,7 +36,7 @@ async function resumeBounded(options: ResumeOptions) {
   const inspect = new RunStore(options.directory, true);
   try { const { state } = validateRecovery(inspect); validateAnswers(state, options); validateUnknownEffects(state); } finally { inspect.close(); }
   const previous = new RunStore(options.directory, true); let secretNames: string[]; try { secretNames = previous.snapshot().redactEnvNames ?? []; } finally { previous.close(); }
-  const lock = new RunLock(options.directory), store = new RunStore(options.directory, false, redactor(secretNames.map(name => process.env[name] ?? ""))), control = options.control ?? new RunControl(); let stopControl: (() => void) | undefined;
+  const lock = new RunLock(options.directory), store = new RunStore(options.directory, false, redactor(secretNames.map(name => process.env[name] ?? ""), process.env, { preserveStructuralPaths: true })), control = options.control ?? new RunControl(); let stopControl: (() => void) | undefined;
   store.onCommit = options.onEvent;
   try {
     const { state } = validateRecovery(store); validateAnswers(state, options); validateUnknownEffects(state);

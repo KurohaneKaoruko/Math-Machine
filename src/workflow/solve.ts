@@ -183,7 +183,7 @@ export async function createRun(options: SolveOptions, mode: "solve" | "research
   if (options.deadline && !Number.isFinite(Date.parse(options.deadline)) || options.activeTimeLimitMs !== undefined && (!Number.isSafeInteger(options.activeTimeLimitMs) || options.activeTimeLimitMs < 1)) throw new Error("Invalid deadline/active time limit");
   if (existsSync(options.directory)) { if (readdirSync(options.directory).length) throw new Error("New run directory must be empty; use resume for existing runs"); }
   else mkdirSync(options.directory, { recursive: true, mode: 0o700 });
-  const lock = new RunLock(options.directory), store = new RunStore(options.directory, false, redactor((options.redactEnvNames ?? []).map(name => process.env[name] ?? "")));
+  const lock = new RunLock(options.directory), store = new RunStore(options.directory, false, redactor((options.redactEnvNames ?? []).map(name => process.env[name] ?? ""), process.env, { preserveStructuralPaths: true }));
   store.onCommit = options.onEvent;
   const runId = options.runId ?? `run-${randomUUID()}`;
   if (!/^run-[a-zA-Z0-9-]{1,80}$/.test(runId)) { store.close(); lock.release(); throw new Error("Invalid run ID"); }

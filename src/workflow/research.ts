@@ -39,7 +39,7 @@ export async function research(options: ResearchOptions) {
   else mkdirSync(options.directory, { recursive: true, mode: 0o700 });
   const lock = new RunLock(options.directory); let store: ResearchStore | undefined;
   try {
-    const names = [...(config.redactEnvNames ?? []), ...(config.provider.mode === "live" ? [config.provider.apiKeyEnv] : [])], sanitize = redactor(names.map(name => process.env[name] ?? ""), process.env, { truncatePublicText: false });
+    const names = [...(config.redactEnvNames ?? []), ...(config.provider.mode === "live" ? [config.provider.apiKeyEnv] : [])], sanitize = redactor(names.map(name => process.env[name] ?? ""), process.env, { truncatePublicText: false, preserveStructuralPaths: true });
     const sealedConfig = parseConfig(sanitize(config)), policy = resolveExecutionPolicy(sealedConfig, "research");
     store = new ResearchStore(options.directory, { sanitize, storage: policy.storage });
     const runId = options.runId ?? `run-${randomUUID()}`; if (!/^run-[a-zA-Z0-9-]{1,80}$/.test(runId)) throw new Error("Invalid run ID");

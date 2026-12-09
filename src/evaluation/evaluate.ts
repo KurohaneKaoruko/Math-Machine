@@ -32,7 +32,9 @@ export async function evaluate(options: EvaluateOptions) {
   const firstOptions = configuredOptions(config, join(directory, "preflight"), coreSuite.mathematical[0]!.problem);
   if (existsSync(directory) && readdirSync(directory).length) throw new Error("Evaluation directory must be empty");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const sanitize = redactor((firstOptions.redactEnvNames ?? []).map(name => process.env[name] ?? ""));
+  // Local audit receipts need their structural run references, not paths in
+  // free-form model/tool text. Web and document exports use stricter redaction.
+  const sanitize = redactor((firstOptions.redactEnvNames ?? []).map(name => process.env[name] ?? ""), process.env, { preserveStructuralPaths: true });
   const rows: EvaluationRow[] = [];
   const baselineRows: EvaluationRow[] = [], pairs: { fixtureId: string; order: string[]; envelope: ReturnType<typeof comparisonEnvelope>; envelopeSha256: string; multiRunId: string | null; singleRunId: string | null; resourceDeltaMultiMinusSingle: ReturnType<typeof resourceDelta> }[] = [];
   for (const [index, fixture] of coreSuite.mathematical.entries()) {

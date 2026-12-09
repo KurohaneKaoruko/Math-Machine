@@ -64,7 +64,7 @@ export class ResearchStore {
   private writeFailure?: ResearchPersistenceError;
   constructor(readonly directory: string, options: ResearchStoreOptions = {}) {
     this.readOnly = options.readOnly ?? false;
-    this.sanitize = options.sanitize ?? redactor([], process.env, { truncatePublicText: false });
+    this.sanitize = options.sanitize ?? redactor([], process.env, { truncatePublicText: false, preserveStructuralPaths: true });
     if (!this.readOnly) mkdirSync(directory, { recursive: true, mode: 0o700 });
     if (lstatSync(directory).isSymbolicLink()) throw new Error("Symlink research directory is forbidden");
     const path = join(directory, "run.sqlite");

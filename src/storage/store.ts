@@ -43,7 +43,7 @@ export class RunStore {
   readonly db: DatabaseSync;
   onCommit?: (event: StoredEvent) => void;
   private snapshotDirectory?: string;
-  constructor(readonly directory: string, readonly readOnly = false, readonly sanitize: (v: any) => any = redactor()) {
+  constructor(readonly directory: string, readonly readOnly = false, readonly sanitize: (v: any) => any = redactor([], process.env, { preserveStructuralPaths: true })) {
     if (!readOnly) mkdirSync(directory, { recursive: true, mode: 0o700 });
     if (lstatSync(directory).isSymbolicLink()) throw new Error("Symlink run directory is forbidden");
     const path = join(directory, "run.sqlite");
