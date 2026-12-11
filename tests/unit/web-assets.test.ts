@@ -12,19 +12,24 @@ test("web assets keep the chat homepage focused and preserve the structured API 
   assert.match(script, /\/api\/runs/);
   assert.match(script, /remainingObligations|coverageTruncated|validityPending/);
   assert.match(script, /resource-grant|审计|报告|历史/);
-  for (const id of ["sidebar-menu-trigger", "open-settings", "open-app-settings", "theme-toggle", "app-settings-dialog", "provider-manager-layout", "session-search", "research-detail-dialog", "research-detail-back"]) assert.match(html, new RegExp(`id="${id}"`));
+   for (const id of ["sidebar-menu-trigger", "open-settings", "open-app-settings", "theme-toggle", "app-settings-dialog", "provider-manager-layout", "session-search", "research-detail-dialog", "research-detail-back", "working-directory-open", "working-directory-dialog", "command-suggestions"]) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(chat, /import.*research-details\.js/);
   assert.match(chat, /math-machine\.theme/);
   assert.match(chat, /settings-theme-toggle/);
-  assert.match(chat, /先添加模型提供商/);
-  assert.match(chat, /没有找到匹配的对话/);
+  assert.match(chat, /先配置一个模型/);
+   assert.match(chat, /没有找到匹配的对话/);
+   assert.match(chat, /ArrowDown/); assert.match(chat, /runSlashCommand/); assert.match(chat, /workspace-directories/);
 });
 
 test("provider setup uses presets and individual model controls rather than a multiline catalog", () => {
   const root = join(process.cwd(), "dist/src/web/public"), html = readFileSync(join(root, "index.html"), "utf8"), chat = readFileSync(join(root, "chat.js"), "utf8"), models = readFileSync(join(root, "provider-models.js"), "utf8");
   assert.match(html, /id="provider-preset"/);
   assert.doesNotMatch(html, /id="provider-models"|每行一个/);
-  assert.match(html, /保存并配置模型/);
+  assert.match(html, /保存连接/);
+  assert.match(html, /provider-first-model/);
+  assert.match(chat, /保存并使用/);
+  assert.match(chat, /wireKeyToggle/);
+  assert.match(models, /dataset.useModel/);
   assert.match(chat, /import.*provider-models\.js/);
   assert.doesNotMatch(chat, /modelIdLines|provider-models"\)\.value/);
   assert.match(models, /preview: true/); assert.match(models, /添加所选模型/);
@@ -37,7 +42,8 @@ test("tool activity is per-answer, bounded, inert, and accessible without scroll
   assert.match(chat, /import.*agent-activity\.js/);
   assert.match(chat, /停止请求未确认/);
   assert.match(activity, /entries.size >= 64/); assert.match(activity, /slice\(0, 128\)/);
-  assert.match(activity, /list.tabIndex = 0/); assert.match(activity, /工具完成不等于数学结论已获证明/);
+  assert.match(activity, /list.tabIndex = 0/); assert.match(activity, /仅显示前 64 项调用/);
+  assert.doesNotMatch(activity, /工具完成不等于数学结论已获证明/);
   assert.doesNotMatch(activity, /innerHTML/);
 });
 
@@ -59,7 +65,10 @@ test("workbench stylesheet handles hidden states, compact three-pane layout, and
   assert.match(css, /@media\s*\(min-width:\s*1001px\)/);
   assert.match(css, /@media\s*\(max-width:\s*1000px\)/);
   assert.match(css, /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(220px, 29%\)/);
-  assert.match(css, /\.provider-manager-layout\s*\{[^}]*grid-template-columns:\s*220px/);
+  assert.match(css, /\.provider-manager-layout\s*\{[^}]*grid-template-columns:\s*184px/);
+  assert.match(css, /\.model-catalog > \.provider-section-heading\s*\{[^}]*position:\s*sticky/);
+  assert.match(css, /\.provider-model-actions \.model-use/);
+  assert.match(css, /\.password-toggle/);
   assert.match(css, /\.suggestion:nth-child\(3\)\s*\{\s*grid-column:\s*1 \/ -1/);
   assert.match(html, /theme-color" content="#ffffff"/);
 });
@@ -83,6 +92,12 @@ test("composer focus uses its rounded frame without suppressing other controls' 
   assert.match(css, /\.composer textarea:focus-visible\s*\{\s*outline:\s*none;?\s*\}/);
   assert.match(css, /button:focus-visible,[^{}]*textarea:focus-visible[^{}]*\{[^}]*outline:\s*2px solid var\(--ink\)/);
   assert.doesNotMatch(css, /(?:^|\})\s*(?:\*|textarea|button):focus(?:-visible)?\s*\{[^}]*outline:\s*(?:0|none)/);
+});
+
+test("history search keeps focus styling on the outer rounded field", () => {
+  const css = readFileSync(join(process.cwd(), "dist/src/web/public/style.css"), "utf8");
+  assert.match(css, /\.session-search-wrap:focus-within\s*\{[^}]*border-color:\s*var\(--line-strong\)/);
+  assert.match(css, /\.session-search-wrap input:focus-visible\s*\{\s*outline:\s*0;\s*box-shadow:\s*none;?\s*\}/);
 });
 
 test("chat transitions keep approval and recovery explicit without silently dispatching turns", () => {

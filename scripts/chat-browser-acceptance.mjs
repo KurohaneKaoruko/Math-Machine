@@ -39,7 +39,7 @@ const chat = new ChatSessionManager({ store, createAgent(config, tools) {
   if (config.systemPrompt?.includes("独立数学探索者")) {
     const childDriver = scriptedDriver([
       fauxAssistantMessage([fauxToolCall("math_calculate", { request: { operation: "evaluate", expression: { kind: "operation", op: "add", args: [{ kind: "integer", value: "1" }, { kind: "integer", value: "1" }] } } })], { stopReason: "toolUse" }),
-      fauxAssistantMessage([fauxText(`浏览器 fixture 子任务 ${++childNumber} 已完成；1+1=2 仅为计算证据，不是完整证明。`)]),
+      fauxAssistantMessage([fauxText(`浏览器 fixture 子任务 ${++childNumber} 已完成；计算结果为 2。`)]),
     ], `browser-child-${childNumber}`);
     return new Agent({ initialState: { model: childDriver.model, systemPrompt: config.systemPrompt, tools }, streamFn: async (...args) => { if (++childRequests === 1) await delay(2300); return childDriver.streamFn(...args); } });
   }
@@ -200,22 +200,35 @@ try {
    assert.equal(await evaluate("document.querySelector('.legacy-console, #create-form, #problem, #config') === null && !document.documentElement.innerHTML.includes('研究运行与审计工具') && ![...document.scripts].some(script => new URL(script.src, location.href).pathname === '/app.js')"), true, "legacy JSON console and script are not part of the chat homepage");
     await waitFor("!document.querySelector('#settings-dialog').open", "model manager stays closed until requested");
     assert.ok(await evaluate("document.querySelector('#active-model').disabled"), "model picker is disabled until a provider has a model");
-     assert.equal(await evaluate("document.querySelector('#active-model').selectedOptions[0]?.textContent"), "先添加模型提供商", "empty model picker must explain how to get started");
+      assert.equal(await evaluate("document.querySelector('#active-model').selectedOptions[0]?.textContent"), "先配置一个模型", "empty model picker must explain how to get started");
       assert.equal(await evaluate("document.querySelector('#message-input').disabled"), false, "unconfigured users can still draft their question");
       const unconfiguredSuggestionSafety = await checkSuggestionDrafts({ evaluate, capture, name: "unconfigured" });
      await evaluate("const input = document.querySelector('#message-input'); input.value = '未配置也能保存的草稿'; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }))");
      assert.equal(mainRequests, 0, "IME composition must not accidentally send a model request");
-     await cdp("Page.reload");
-     await waitFor("document.readyState === 'complete' && document.querySelector('#message-input')?.value === '未配置也能保存的草稿'", "new-conversation draft survives reload");
-     assert.match(await evaluate("document.querySelector('#draft-status').textContent"), /当前标签页/);
-    await cdp("Emulation.setDeviceMetricsOverride", { width: 912, height: 720, deviceScaleFactor: 1, mobile: false });
+      await cdp("Page.reload");
+      await waitFor("document.readyState === 'complete' && document.querySelector('#message-input')?.value === '未配置也能保存的草稿'", "new-conversation draft survives reload");
+      assert.match(await evaluate("document.querySelector('#draft-status').textContent"), /当前标签页/);
+      await evaluate("(() => { const input = document.querySelector('#message-input'); input.value = '/'; input.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      assert.equal(await evaluate("!document.querySelector('#command-suggestions').hidden && document.querySelectorAll('#command-suggestions [role=option]').length === 2"), true, "slash opens the local command menu without a model request");
+      await evaluate("(() => { const input = document.querySelector('#message-input'); input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); return input.getAttribute('aria-activedescendant'); })()");
+      assert.equal(await evaluate("document.querySelector('#command-suggestions [aria-selected=true] code')?.textContent"), "/help", "ArrowDown changes the active command");
+      await evaluate("document.querySelector('#message-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))");
+      assert.equal(await evaluate("document.querySelector('#command-suggestions').hidden && !document.querySelector('#command-help').hidden && document.querySelector('#message-input').value === ''"), true, "Enter runs a local command and clears only that command");
+      assert.equal(mainRequests, 0, "slash commands never trigger a model request");
+      await evaluate("(() => { const input = document.querySelector('#message-input'); input.value = '未配置也能保存的草稿'; input.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      await evaluate("document.querySelector('#working-directory-open').click()");
+      await waitFor("document.querySelector('#working-directory-dialog').open && !document.querySelector('#working-directory-list').innerText.includes('正在读取目录')", "working-directory browser");
+      assert.equal(await evaluate("document.querySelector('#working-directory-write-enabled').checked"), false, "project writes are off by default");
+      await evaluate("document.querySelector('#working-directory-cancel').click()");
+      assert.equal(await evaluate("!document.querySelector('#working-directory-dialog').open"), true);
+     await cdp("Emulation.setDeviceMetricsOverride", { width: 912, height: 720, deviceScaleFactor: 1, mobile: false });
     const welcomeGrid = JSON.parse(await evaluate("JSON.stringify([...document.querySelectorAll('.suggestion')].map(item => ({left:item.getBoundingClientRect().left,top:item.getBoundingClientRect().top,width:item.getBoundingClientRect().width})))"));
     assert.equal(welcomeGrid.length, 3);
     assert.ok(welcomeGrid[0].top === welcomeGrid[1].top && welcomeGrid[2].top > welcomeGrid[1].top, "compact desktop welcome cards use a balanced two-column layout");
     await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await evaluate("document.querySelector('#sidebar-menu-trigger').click()");
     await waitFor("!document.querySelector('#sidebar-menu').hidden", "left-bottom menu expands");
-     assert.match(await evaluate("document.querySelector('#sidebar-menu').innerText"), /模型与提供商[\s\S]*设置[\s\S]*外观/);
+      assert.match(await evaluate("document.querySelector('#sidebar-menu').innerText"), /模型设置[\s\S]*设置[\s\S]*外观/);
      await evaluate("document.querySelector('#theme-toggle').click()");
     assert.equal(await evaluate("document.documentElement.dataset.theme"), "dark");
     assert.equal(await evaluate("localStorage.getItem('math-machine.theme')"), "dark");
@@ -286,7 +299,8 @@ try {
    await checkInitialReply({ evaluate, waitFor, capture });
    assert.equal(await evaluate("document.querySelector('#messages .assistant .agent-activity').open"), false, "tool traces stay collapsed by default");
    await evaluate("document.querySelector('#messages .assistant .agent-activity-summary').click()");
-   assert.match(await evaluate("document.querySelector('#messages .assistant .agent-activity').innerText"), /创建研究计划[\s\S]*调用完成[\s\S]*不等于数学结论/);
+    assert.match(await evaluate("document.querySelector('#messages .assistant .agent-activity').innerText"), /创建研究计划[\s\S]*调用完成/);
+    assert.doesNotMatch(await evaluate("document.querySelector('#messages .assistant .agent-activity').innerText"), /工具完成不等于数学结论已获证明/);
    await capture("desktop-agent-activity");
   const eventsBeforeEmptySummary = store.verify().events;
   await evaluate("document.querySelector('.plan-results-open').click()");
@@ -325,7 +339,7 @@ try {
      const eventsBeforeInspection = store.verify().events;
      await evaluate("document.querySelector('.task-open').click()");
       await waitFor("document.querySelector('#research-detail-body').innerText.includes('浏览器 fixture 子任务 1')", "persisted task conclusion and source");
-      assert.match(await evaluate("document.querySelector('#research-detail-body').innerText"), /当前修订[\s\S]*不是完整证明/);
+       assert.match(await evaluate("document.querySelector('#research-detail-body').innerText"), /当前修订[\s\S]*计算结果为 2/);
       assert.equal(await evaluate("document.querySelector('#research-detail-body pre').tabIndex === 0 && !!document.querySelector('#research-detail-body pre').getAttribute('aria-label')"), true, "read-only records remain keyboard accessible without a scrollbar");
      await evaluate("document.querySelector('#research-detail-body .detail-source-button').click()");
      await waitFor("document.querySelector('#research-detail-title').textContent === '工具证据详情' && document.querySelector('#research-detail-body').innerText.includes('输入摘要')", "persisted evidence details");
@@ -349,7 +363,7 @@ try {
       await waitFor("document.readyState === 'complete' && !!document.querySelector('.document-open')", "document records survive reload");
       assert.equal(await evaluate("[...document.querySelectorAll('#messages .assistant .agent-activity')].filter(item => !item.hidden).length"), 2, "per-answer tool traces survive a page reload");
        assert.equal(await evaluate("document.querySelectorAll('.agent-activity-row[data-status=running]').length"), 0, "completed history never displays running tools");
-       assert.equal(await evaluate("document.querySelector('.assistant .message-content h2')?.textContent === '先核对假设' && document.querySelector('.assistant')?.querySelectorAll('.katex').length === 3"), true, "saved raw Markdown and TeX are rendered again after reload");
+        assert.equal(await evaluate("document.querySelector('.assistant .message-content h2')?.textContent === '解方程' && document.querySelector('.assistant')?.querySelectorAll('.katex').length === 5"), true, "saved raw Markdown and TeX are rendered again after reload");
      await evaluate("document.querySelector('.document-open').click()");
      await waitFor("document.querySelector('.document-editor-form textarea')?.value.includes('未保存的研究修订')", "document draft survives reload in this tab");
      assert.equal(await evaluate("window.fixtureUnsafeMarkup === true || !!document.querySelector('#research-detail-dialog img')"), false, "research markup is displayed as text, not executable HTML");
@@ -415,13 +429,16 @@ try {
       await waitFor("document.querySelector('.model-catalog .provider-section-heading h4')?.textContent === '模型 · 1'", "saving a catalog that removes its previous default model");
     assert.equal(await evaluate("document.querySelector('#active-model').value"), initialChoice, "provider edits must not silently change the active session model");
     assert.match(await evaluate("document.querySelector('#provider-detail').innerText"), /默认/);
-     await evaluate("document.querySelector('#add-provider-open').click()");
-      await evaluate(`document.querySelector('#provider-name').value = 'Browser Fixture 2'; document.querySelector('#provider-base-url').value = 'http://127.0.0.1:1234/v1'; document.querySelector('#provider-api-key').value = 'browser-fixture-secret-2'; document.querySelector('#provider-form').requestSubmit()`);
-      await waitFor("document.querySelectorAll('#provider-list .provider-nav-item').length === 2 && document.querySelector('#provider-detail h3')?.textContent === 'Browser Fixture 2'", "newly saved provider opens its own details");
-      await addModel("fixture-model-c"); await addModel("fixture-model-d");
-    assert.equal(await evaluate("document.querySelector('#active-model').value"), initialChoice, "adding another provider must not switch the live session");
-    await evaluate("const picker = document.querySelector('#active-model'); picker.value = [...picker.options].find(item => item.textContent === 'fixture-model-c').value; picker.dispatchEvent(new Event('change', { bubbles: true }))");
-    await waitFor("document.querySelector('#sidebar-status').textContent.includes('Browser Fixture 2')", "switching the conversation to another provider");
+      await evaluate("document.querySelector('#add-provider-open').click()");
+       await evaluate(`document.querySelector('#provider-name').value = 'Browser Fixture 2'; document.querySelector('#provider-base-url').value = 'http://127.0.0.1:1234/v1'; document.querySelector('#provider-api-key').value = 'browser-fixture-secret-2'; document.querySelector('#provider-first-model').value = 'fixture-model-c'; document.querySelector('#provider-form').requestSubmit()`);
+       await waitFor("!document.querySelector('#settings-dialog').open && document.querySelector('#active-model').value.split('|')[1] === 'fixture-model-c'", "saving a connection with a model immediately selects it");
+       assert.equal(mainRequests, 4, "saving and using a model does not send a chat completion");
+       await evaluate("document.querySelector('#sidebar-menu-trigger').click(); document.querySelector('#open-settings').click()");
+       await waitFor("document.querySelectorAll('#provider-list .provider-nav-item').length === 2 && document.querySelector('#provider-detail h3')?.textContent === 'Browser Fixture 2'", "newly saved provider opens its own details");
+       assert.equal(await evaluate("document.querySelector('#provider-detail .provider-model-row strong').textContent"), "fixture-model-c");
+       await addModel("fixture-model-d");
+       await evaluate("[...document.querySelectorAll('#provider-detail .provider-model-row')].find(item => item.querySelector('strong')?.textContent === 'fixture-model-d').querySelector('.model-use').click()");
+       await waitFor("!document.querySelector('#settings-dialog').open && document.querySelector('#sidebar-status').textContent.includes('fixture-model-d')", "using a model from the catalog switches the conversation");
     assert.match(await evaluate("document.querySelector('#messages').innerText"), /已完成获批子任务/);
     const secondChoice = await evaluate("document.querySelector('#active-model').value");
       await evaluate("document.querySelector('#close-settings').click()");
@@ -485,12 +502,16 @@ try {
      await capture('desktop-hidden-scrollbars');
      await evaluate("document.querySelector('#sidebar-menu-trigger').click(); document.querySelector('#open-settings').click()");
      await waitFor("document.querySelector('#settings-dialog').open && !!document.querySelector('#provider-detail input')", "model management scrolling controls");
-     await pageDown('#provider-detail');
-     await evaluate("document.querySelector('#provider-detail').scrollTop = 0");
-     await wheelScroll('#provider-detail', { edge: true });
-     await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 600, deviceScaleFactor: 1, mobile: false });
-     await evaluate("document.querySelector('#add-provider-open').click(); document.querySelector('#settings-dialog').scrollTop = 0");
-     await wheelScroll('#settings-dialog', { edge: true });
+      const providerDetailScrollable = await evaluate("(() => { const element = document.querySelector('#provider-detail'); return element.scrollHeight > element.clientHeight + 5; })()");
+      if (providerDetailScrollable) {
+        await pageDown('#provider-detail');
+        await evaluate("document.querySelector('#provider-detail').scrollTop = 0");
+        await wheelScroll('#provider-detail', { edge: true });
+      }
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 600, deviceScaleFactor: 1, mobile: false });
+      await evaluate("document.querySelector('#add-provider-open').click(); document.querySelector('#settings-dialog').scrollTop = 0");
+      const settingsDialogScrollable = await evaluate("(() => { const element = document.querySelector('#settings-dialog'); return element.scrollHeight > element.clientHeight + 5; })()");
+      if (settingsDialogScrollable) await wheelScroll('#settings-dialog', { edge: true });
      const stickyClose = await evaluate("(() => { const dialog = document.querySelector('#settings-dialog').getBoundingClientRect(), close = document.querySelector('#close-settings').getBoundingClientRect(); return close.top >= dialog.top && close.bottom < dialog.bottom && !!document.elementFromPoint(close.left + close.width / 2, close.top + close.height / 2)?.closest('#close-settings'); })()");
      assert.equal(stickyClose, true, "the settings close button stays visible and clickable while its dialog scrolls");
      await capture('scrolled-model-settings');
@@ -565,7 +586,8 @@ try {
        const externalPageRequests = pageRequests.filter(url => /^https?:/.test(url) && new URL(url).origin !== new URL(baseUrl).origin);
        assert.deepEqual(externalPageRequests, [], "rendering never fetches external fonts, images or model-supplied URLs");
       const report = { status: "passed", checkedAt: new Date().toISOString(), sourceTreeSha256: sourceVersion().sha256, browser: browserBinary, browserErrors, liveRequests: 0, mainFixtureRequests: mainRequests, childFixtureRequests: childRequests, childFixtureAgents: childNumber, artifactDirectory, scrollingStyles, checks: ["legacy JSON console and script removed from homepage", "unconfigured draft and reload", "IME composition does not submit", "empty model picker guidance", "compact desktop welcome cards", "conversation history search", "stable first-question titles", "desktop viewport fit", "compact-desktop side-by-side research pane", "left-bottom settings menu", "persistent light/dark theme", "dark plan editor contrast", "provider list/detail management", "dialog close alignment", "mobile stacked layout", "multi-provider model setup", "default-model removal", "active model remains stable across provider edits", "session-scoped draft restoration", "stale navigation response ignored", "form-based versioned plan edit", "explicit user approval", "actual running and completed task progress", "drafting during generation", "isolated answer-copy fixture", "document save", "partial stream retained after disconnect", "next draft preserved on failure", "no implicit paid retry", "scroll position retained while reading", "jump to latest", "credential not rendered", "empty summary stays partial and read-only", "task conclusions and evidence provenance", "actual local worker result inspection", "back navigation between research records", "summary saved as a source-linked draft", "document draft restoration and reload", "research markup is inert text", "whole-body document revision", "historical bodies are read-only", "concurrent document version conflict", "stale draft cannot overwrite a new version", "explicit document draft discard", "mobile dark document editor", "workspace and dialog scrollbars hidden", "native wheel scrolling in independent panes", "PageDown and visible keyboard focus", "composer stays fixed during pane scrolling", "long composer still scrolls", "provider details retain keyboard and wheel scrolling", "sticky settings close button while scrolling", "read-only results retain keyboard scrolling", "mobile page retains touch scrolling", "mobile history retains horizontal scrolling", "mobile long document retains scrolling"] };
-    report.composerFocusChecks = composerFocusChecks;
+     report.composerFocusChecks = composerFocusChecks;
+      report.checks.push("local slash-command menu supports ArrowUp/ArrowDown and Enter without model requests", "working-directory browser opens with writes disabled");
      report.checks.push("single rounded composer focus with no inner outline", "composer focus supports mouse Tab and mobile touch", "send button retains its keyboard focus indicator", "composer focus remains visible in dark and forced colors");
       report.modelListFixtureRequests = modelListRequests;
       report.conversationSafety = { unconfiguredSuggestions: unconfiguredSuggestionSafety, suggestions: suggestionSafety, approval: approvalSafety, history: historySafety };

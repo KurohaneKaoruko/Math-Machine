@@ -1,5 +1,6 @@
 const labels = {
   math_calculate: "精确计算", literature_search: "检索文献", literature_fetch: "读取文献", lean_check: "Lean 形式化校验",
+  workspace_list: "浏览项目文件", workspace_read: "读取项目文件", workspace_write: "修改项目文件", workspace_validate: "语法检查",
   research_workspace_status: "读取研究状态", research_task_read: "复查任务", research_evidence_read: "核对证据",
   research_plan_create: "创建研究计划", research_plan_status: "读取计划", research_plan_edit: "更新计划", research_plan_cancel: "取消计划",
   research_delegate: "执行研究子任务", research_summary: "汇总研究结果", research_document_create: "创建文档",
@@ -27,7 +28,7 @@ export function createAgentActivity(content, { onEvidence, running = true, event
       }
       list.append(row);
     }
-    note.textContent = truncated ? "仅显示前 64 项调用；工具完成不等于数学结论已获证明。" : items.length ? "工具完成不等于数学结论已获证明。" : "";
+    note.textContent = truncated ? "仅显示前 64 项调用" : ""; note.hidden = !truncated;
   }
   function update(event) {
     if (!event || typeof event.name !== "string") return;

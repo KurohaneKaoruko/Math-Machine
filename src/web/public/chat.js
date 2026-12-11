@@ -7,7 +7,10 @@ const $ = id => document.getElementById(id);
 const sessionKey = "math-machine.chat-session";
 const modelChoiceKey = "math-machine.active-model";
 const themeKey = "math-machine.theme";
+const workingDirectoryKey = "math-machine.working-directory";
+const workingDirectoryWriteKey = "math-machine.working-directory-writes";
 let sessionId = sessionStorage.getItem(sessionKey), activeController = null, sending = false, requiresConfig = false, providers = [], currentProviderId = null, currentProviderName = null, currentModel = null, selectedProviderId = null, addingProvider = false;
+let workingDirectory = sessionStorage.getItem(workingDirectoryKey) || ".", allowWorkspaceWrites = sessionStorage.getItem(workingDirectoryWriteKey) === "true", browsePath = ".", selectedDirectory = workingDirectory, commandSelection = 0;
 let sessionSummaries = [];
 let draftContext = sessionId || "new", workspacePoll = null, workspaceLoading = false;
 let navigationVersion = 0, selectingSession = false, changingModel = false;
@@ -19,6 +22,93 @@ const planStates = { draft: "待审批", approved: "已批准", running: "执行
 const taskStates = { pending: "待执行", running: "执行中", succeeded: "执行完成", failed: "失败", blocked: "依赖受阻", cancelled: "已取消", unavailable: "不可用" };
 const turnBlocked = () => sending || selectingSession || changingModel || approvingPlan || sessionReloadRequired;
 const researchDetails = createResearchDetails({ request, getSessionId: () => sessionId, isSending: turnBlocked, onDocumentsChanged: refreshDocuments, taskStates });
+const slashCommands = [
+  { command: "/workspace", description: "选择项目目录与文件权限", run: () => openWorkingDirectory() },
+  { command: "/help", description: "查看可用命令", run: () => showCommandHelp() },
+];
+
+function setWorkingDirectoryState(directory, writable) {
+  workingDirectory = directory || "."; allowWorkspaceWrites = writable === true;
+  try { sessionStorage.setItem(workingDirectoryKey, workingDirectory); sessionStorage.setItem(workingDirectoryWriteKey, String(allowWorkspaceWrites)); } catch {}
+  $("working-directory-label").textContent = workingDirectory;
+  $("working-directory-selected").textContent = workingDirectory;
+  $("working-directory-write-enabled").checked = allowWorkspaceWrites;
+}
+
+function hideCommandSuggestions() {
+  const menu = $("command-suggestions"); menu.hidden = true; menu.replaceChildren(); commandSelection = 0;
+  $("message-input").setAttribute("aria-expanded", "false"); $("message-input").removeAttribute("aria-activedescendant");
+}
+
+function updateCommandSuggestions() {
+  const input = $("message-input"), menu = $("command-suggestions"), value = input.value;
+  if (!/^\/[A-Za-z-]*$/.test(value)) { hideCommandSuggestions(); return; }
+  const matches = slashCommands.filter(item => item.command.startsWith(value.toLowerCase()));
+  if (!matches.length) { hideCommandSuggestions(); return; }
+  menu.replaceChildren(); commandSelection = Math.min(commandSelection, matches.length - 1);
+  for (const [index, item] of matches.entries()) {
+    const option = document.createElement("button"); option.type = "button"; option.className = "command-option"; option.id = `command-option-${index}`; option.setAttribute("role", "option"); option.setAttribute("aria-selected", String(index === commandSelection));
+    const command = document.createElement("code"), description = document.createElement("small"); command.textContent = item.command; description.textContent = item.description; option.append(command, description);
+    option.onmousedown = event => event.preventDefault(); option.onclick = () => runSlashCommand(item);
+    menu.append(option);
+  }
+  menu.hidden = false; input.setAttribute("aria-expanded", "true"); input.setAttribute("aria-controls", "command-suggestions"); input.setAttribute("aria-activedescendant", `command-option-${commandSelection}`);
+}
+
+function runSlashCommand(item) {
+  hideCommandSuggestions(); $("message-input").value = ""; saveDraft(); item.run();
+}
+
+function showCommandHelp() {
+  const status = $("command-help"); status.textContent = "/workspace 选择项目目录；/help 显示命令。命令仅在本机执行，不发送给模型。"; status.hidden = false;
+  setTimeout(() => { if (status.isConnected) status.hidden = true; }, 6000);
+}
+
+async function loadWorkingDirectories(path) {
+  const target = $("working-directory-list"); target.replaceChildren(); target.append(Object.assign(document.createElement("p"), { className: "empty-state", textContent: "正在读取目录…" }));
+  try {
+    const value = await request(`/api/chat/workspace-directories?path=${encodeURIComponent(path)}`);
+    browsePath = value.currentPath; $("working-directory-browse-path").textContent = browsePath === "." ? "项目根目录" : browsePath;
+    $("working-directory-parent").hidden = !value.parent; $("working-directory-parent").onclick = () => void loadWorkingDirectories(value.parent);
+    $("working-directory-select-current").onclick = () => { selectedDirectory = browsePath; $("working-directory-selected").textContent = selectedDirectory; };
+    target.replaceChildren();
+    for (const name of value.directories) {
+      const row = document.createElement("div"), open = document.createElement("button"), choose = document.createElement("button");
+      row.className = "working-directory-entry"; open.type = choose.type = "button"; choose.className = "working-directory-select"; open.textContent = `📁 ${name}`; choose.textContent = "选用";
+      open.onclick = () => void loadWorkingDirectories(browsePath === "." ? name : `${browsePath}/${name}`);
+      choose.onclick = () => { selectedDirectory = browsePath === "." ? name : `${browsePath}/${name}`; $("working-directory-selected").textContent = selectedDirectory; };
+      row.append(open, choose); target.append(row);
+    }
+    if (!value.directories.length) target.append(Object.assign(document.createElement("p"), { className: "empty-state", textContent: "此目录没有可浏览的子目录。" }));
+    return true;
+  } catch (cause) { target.replaceChildren(Object.assign(document.createElement("p"), { className: "empty-state", textContent: cause.message })); return false; }
+}
+
+async function openWorkingDirectory() {
+  if (sessionId) {
+    try { const value = await request(`/api/chat/sessions/${sessionId}/workspace-directory`); setWorkingDirectoryState(value.workingDirectory, value.allowWorkspaceWrites); }
+    catch (cause) { error(cause.message); return; }
+  }
+  selectedDirectory = workingDirectory; $("working-directory-selected").textContent = selectedDirectory;
+  $("working-directory-write-enabled").checked = allowWorkspaceWrites;
+  $("working-directory-error").hidden = true;
+  if (!$("working-directory-dialog").open) $("working-directory-dialog").showModal();
+  const loaded = await loadWorkingDirectories(workingDirectory);
+  if (!loaded && workingDirectory !== ".") {
+    selectedDirectory = "."; $("working-directory-selected").textContent = selectedDirectory;
+    await loadWorkingDirectories(".");
+  }
+}
+
+async function saveWorkingDirectory() {
+  const directory = selectedDirectory, writable = $("working-directory-write-enabled").checked, save = $("working-directory-save");
+  save.disabled = true; save.textContent = "正在应用…"; $("working-directory-error").hidden = true;
+  try {
+    if (sessionId) await request(`/api/chat/sessions/${sessionId}/workspace-directory`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: directory, allowWorkspaceWrites: writable }) });
+    setWorkingDirectoryState(directory, writable); $("working-directory-dialog").close();
+  } catch (cause) { $("working-directory-error").textContent = cause.message; $("working-directory-error").hidden = false; }
+  finally { save.disabled = false; save.textContent = "应用到此对话"; }
+}
 
 function updateTransitionControls() {
   $("new-chat").disabled = sending || changingModel || approvingPlan;
@@ -26,6 +116,7 @@ function updateTransitionControls() {
   for (const item of document.querySelectorAll("#session-list button")) item.disabled = sending || changingModel || approvingPlan;
   for (const item of document.querySelectorAll("[data-requires-idle]")) item.disabled = turnBlocked() || item.dataset.pending === "true" || item.dataset.requiresIdle === "blocked" || item.dataset.requiresIdle === "approval" && requiresConfig;
   for (const item of document.querySelectorAll("[data-requires-ready]")) item.disabled = selectingSession || changingModel || approvingPlan || sessionReloadRequired || item.dataset.pending === "true";
+  for (const item of document.querySelectorAll("[data-use-model]")) item.disabled = turnBlocked() || item.closest('[aria-busy="true"]') !== null || item.dataset.unavailable === "true" || item.dataset.selected === "true";
   $("save-document").disabled = turnBlocked() || requiresConfig || !sessionId || $("messages").hidden || !$("messages").querySelector(".assistant") || $("save-document").dataset.pending === "true";
   const status = $("chat-flow-status");
   status.textContent = approvingPlan ? "正在确认计划审批；确认后只在当前对话开始执行。" : selectingSession ? "正在读取对话；此时输入的草稿也会保留。" : sessionReloadRequired ? "尚未读取此对话；请重试读取后继续，草稿仍可编辑。" : "";
@@ -79,8 +170,12 @@ async function request(path, options = {}) {
   return value;
 }
 
-function providerError(message) { const target = $("settings-error"); target.textContent = message; target.hidden = false; }
+function providerError(message) { const target = $("settings-error"); $("settings-status").hidden = true; target.textContent = message; target.hidden = false; if ($("settings-dialog").open) target.scrollIntoView({ block: "nearest" }); }
 function clearProviderError() { $("settings-error").hidden = true; $("settings-error").textContent = ""; }
+function providerStatus(message) { clearProviderError(); $("settings-status").textContent = message; $("settings-status").hidden = !message; }
+function wireKeyToggle(input, toggle) {
+  toggle.onclick = () => { const visible = input.type === "password"; input.type = visible ? "text" : "password"; toggle.textContent = visible ? "隐藏" : "显示"; toggle.setAttribute("aria-label", `${visible ? "隐藏" : "显示"} API Key`); toggle.setAttribute("aria-pressed", String(visible)); };
+}
 function option(value, label) { const item = document.createElement("option"); item.value = value; item.textContent = label; return item; }
 function field(labelText, control) { const label = document.createElement("label"); label.className = "provider-field-label"; label.append(document.createTextNode(labelText), control); return label; }
 
@@ -110,7 +205,7 @@ function renderModelPicker() {
     if (!provider.models.length) group.append(option("", "尚未添加模型"));
     picker.append(group);
   }
-  if (!picker.options.length) picker.append(option("", providers.length ? "服务商已添加，尚无模型" : "先添加模型提供商"));
+  if (!picker.options.length) picker.append(option("", providers.length ? "还没有可用模型" : "先配置一个模型"));
   const valid = [...picker.options].some(item => item.value && item.value === selectedValue);
   if (!valid) {
     const first = providers.find(provider => provider.models.length);
@@ -123,14 +218,16 @@ function renderModelPicker() {
     $("message-input").disabled = false;
     $("send-message").disabled = !hasChoice;
     $("save-document").disabled = true;
-    $("sidebar-status").textContent = hasChoice ? "已选模型 · 发送消息后建立对话" : "请添加提供商并配置模型";
+    $("sidebar-status").textContent = hasChoice ? "已选模型" : "先配置一个模型";
     $("sidebar-status-dot").classList.toggle("connected", hasChoice);
   }
   updateTransitionControls(); updateComposer();
 }
 
-function renderProviderList(preferredId) {
+function renderProviderList(preferredId, { preserveConnection = false } = {}) {
   const target = $("provider-list"), detail = $("provider-detail"); target.replaceChildren();
+  const previousConnection = preserveConnection ? detail.querySelector(".provider-connection") : null;
+  const connectionFocus = previousConnection?.contains(document.activeElement) ? document.activeElement : null;
   if (preferredId && providers.some(provider => provider.id === preferredId)) selectedProviderId = preferredId;
   if (!providers.some(provider => provider.id === selectedProviderId)) selectedProviderId = providers[0]?.id ?? null;
   for (const provider of providers) {
@@ -138,10 +235,10 @@ function renderProviderList(preferredId) {
     item.className = `provider-nav-item${provider.id === selectedProviderId ? " selected" : ""}`;
     const title = document.createElement("strong"), meta = document.createElement("small"), status = document.createElement("span");
     title.textContent = provider.name;
-    meta.textContent = `${apiLabels[provider.api] ?? provider.api} · ${provider.models.length} 个模型`;
+    meta.textContent = `${provider.models.length} 个模型`;
     status.className = `provider-connection-state${provider.requiresKey && !provider.hasApiKey ? " needs-key" : ""}`;
-    status.textContent = provider.requiresKey ? provider.hasApiKey ? "已配置 Key" : "需填写 Key" : "本地免 Key";
-    item.append(title, meta, status); item.onclick = () => { selectedProviderId = provider.id; renderProviderList(); };
+    status.textContent = provider.requiresKey && !provider.hasApiKey ? "需填写 Key" : ""; status.hidden = !status.textContent;
+    item.append(title, meta, status); item.onclick = () => { selectedProviderId = provider.id; renderProviderList(undefined, { preserveConnection: true }); };
     target.append(item);
   }
   const provider = providers.find(item => item.id === selectedProviderId);
@@ -166,52 +263,59 @@ function renderProviderList(preferredId) {
   };
   header.append(headingText, remove); detail.append(header);
 
-  const connection = document.createElement("section"); connection.className = "provider-detail-section";
-  const connectionTitle = document.createElement("div"), connectionHeading = document.createElement("h4"), connectionState = document.createElement("span");
-  connectionTitle.className = "provider-section-heading"; connectionHeading.textContent = "连接";
-  connectionState.className = `provider-state-pill${provider.requiresKey && !provider.hasApiKey ? " needs-key" : ""}`;
-  connectionState.textContent = provider.requiresKey ? provider.hasApiKey ? "Key 在本进程内存中" : "需要重新填写 API Key" : "本地免 Key";
-  connectionTitle.append(connectionHeading, connectionState);
-
-  const fields = document.createElement("div"); fields.className = "provider-connection-fields";
-  const displayName = document.createElement("input"); displayName.value = provider.name; displayName.setAttribute("aria-label", "服务商名称");
-  const apiSelect = document.createElement("select"); apiSelect.setAttribute("aria-label", "API 协议");
-  for (const [api, label] of Object.entries(apiLabels)) apiSelect.append(option(api, label)); apiSelect.value = provider.api;
-  const baseUrl = document.createElement("input"); baseUrl.type = "url"; baseUrl.value = provider.baseUrl; baseUrl.setAttribute("aria-label", "API 根地址");
-  const apiKey = document.createElement("input"); apiKey.type = "password"; apiKey.autocomplete = "new-password"; apiKey.placeholder = provider.hasApiKey ? "输入新 Key 以替换；留空保持现有 Key" : "输入 API Key"; apiKey.setAttribute("aria-label", "替换 API Key"); apiKey.disabled = !provider.requiresKey;
-  const requiresKey = document.createElement("input"); requiresKey.type = "checkbox"; requiresKey.checked = provider.requiresKey;
-  const requiresKeyLabel = document.createElement("label"); requiresKeyLabel.className = "provider-key-option"; requiresKeyLabel.append(requiresKey, document.createTextNode("需要 API Key"));
-  requiresKey.onchange = () => { apiKey.disabled = !requiresKey.checked; if (!requiresKey.checked) apiKey.value = ""; };
-  apiSelect.onchange = () => {
-    const mandatory = !["openai-responses", "openai-completions"].includes(apiSelect.value);
-    requiresKey.disabled = mandatory; if (mandatory) requiresKey.checked = true;
-    apiKey.disabled = !requiresKey.checked;
-  };
-  fields.append(field("显示名称", displayName), field("API 协议", apiSelect), field("API 根地址", baseUrl), field("更新 API Key", apiKey), requiresKeyLabel);
-  const advanced = document.createElement("details"); advanced.className = "provider-advanced";
-  const advancedSummary = document.createElement("summary"); advancedSummary.textContent = "高级设置";
-  const maxOutputTokens = document.createElement("input"); maxOutputTokens.type = "number"; maxOutputTokens.min = "16"; maxOutputTokens.max = "8192"; maxOutputTokens.value = provider.maxOutputTokens; maxOutputTokens.setAttribute("aria-label", "单次回复 Token 上限");
-  advanced.append(advancedSummary, field("单次回复 Token 上限", maxOutputTokens));
-  const save = document.createElement("button"); save.type = "button"; save.className = "primary-button"; save.textContent = "保存连接设置";
-  save.onclick = async () => {
-    save.disabled = true;
-    try {
-      const payload = { name: displayName.value, api: apiSelect.value, baseUrl: baseUrl.value, requiresKey: requiresKey.checked, ...(requiresKey.checked ? {} : { clearApiKey: true }), maxOutputTokens: Number(maxOutputTokens.value), ...(apiKey.value ? { apiKey: apiKey.value } : {}) };
-      await request(`/api/chat/providers/${provider.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-      apiKey.value = ""; await refreshProviders(provider.id); clearProviderError();
-    } catch (cause) { providerError(cause.message); }
-    finally { save.disabled = false; }
-  };
-  const actions = document.createElement("div"); actions.className = "provider-detail-actions"; actions.append(save);
-  connection.append(connectionTitle, fields, advanced, actions); detail.append(connection);
-
-  detail.append(renderProviderModels(provider, { request, onSaved: id => refreshProviders(selectedProviderId === id ? id : undefined), onError: providerError, clearError: clearProviderError }));
+  const connection = previousConnection?.dataset.providerId === provider.id ? previousConnection : providerConnection(provider);
+  const catalog = renderProviderModels(provider, {
+    request, onSaved: async id => { if (await refreshProviders(selectedProviderId === id ? id : undefined, { preserveConnection: true })) providerStatus("模型已保存"); },
+    onError: providerError, clearError: clearProviderError,
+    isSelected: model => $("active-model").value === choiceValue(provider.id, model),
+    canUse: !turnBlocked() && (!provider.requiresKey || provider.hasApiKey),
+    onUse: async model => { if (!turnBlocked() && await selectActiveModel({ providerId: provider.id, model }, providerError)) $("settings-dialog").close(); },
+  });
+  if (provider.requiresKey && !provider.hasApiKey) detail.append(connection, catalog); else detail.append(catalog, connection);
+  connectionFocus?.focus({ preventScroll: true });
 }
 
-async function refreshProviders(preferredId) {
+function providerConnection(provider) {
+  const connection = document.createElement("details"); connection.className = "provider-detail-section provider-connection"; connection.dataset.providerId = provider.id;
+  connection.open = provider.requiresKey && !provider.hasApiKey;
+  const summary = document.createElement("summary"); summary.textContent = "连接设置"; connection.append(summary);
+  const form = document.createElement("form"), fields = document.createElement("div"); form.className = "provider-connection-form"; fields.className = "provider-connection-fields";
+  const baseUrl = document.createElement("input"); baseUrl.type = "url"; baseUrl.value = provider.baseUrl; baseUrl.required = true; baseUrl.setAttribute("aria-label", "API 根地址");
+  const apiKey = document.createElement("input"); apiKey.type = "password"; apiKey.autocomplete = "new-password"; apiKey.placeholder = provider.hasApiKey ? "留空保持现有 Key" : "粘贴 API Key"; apiKey.setAttribute("aria-label", "替换 API Key");
+  const keyField = document.createElement("span"), toggle = document.createElement("button"); keyField.className = "password-field"; toggle.type = "button"; toggle.className = "quiet-button password-toggle"; toggle.textContent = "显示"; toggle.setAttribute("aria-label", "显示 API Key"); toggle.setAttribute("aria-pressed", "false"); wireKeyToggle(apiKey, toggle); keyField.append(apiKey, toggle);
+  const keyLabel = field("API Key", keyField), hint = document.createElement("small"); hint.className = "field-hint"; hint.textContent = "重启后需重填"; keyLabel.append(hint); fields.append(field("API 地址", baseUrl), keyLabel);
+  const displayName = document.createElement("input"); displayName.value = provider.name; displayName.required = true; displayName.maxLength = 100; displayName.setAttribute("aria-label", "服务商名称");
+  const apiSelect = document.createElement("select"); apiSelect.setAttribute("aria-label", "API 协议");
+  for (const [api, label] of Object.entries(apiLabels)) apiSelect.append(option(api, label)); apiSelect.value = provider.api;
+  const noKey = document.createElement("input"); noKey.type = "checkbox"; noKey.checked = !provider.requiresKey;
+  const keyOption = document.createElement("label"); keyOption.className = "provider-key-option"; keyOption.append(noKey, document.createTextNode("无需 API Key"));
+  const syncKey = () => { noKey.disabled = !["openai-responses", "openai-completions"].includes(apiSelect.value); if (noKey.disabled) noKey.checked = false; apiKey.disabled = toggle.disabled = noKey.checked; apiKey.required = !noKey.checked && !provider.hasApiKey; if (noKey.checked) apiKey.value = ""; };
+  noKey.onchange = apiSelect.onchange = syncKey; syncKey();
+  const advanced = document.createElement("details"); advanced.className = "provider-advanced";
+  const advancedSummary = document.createElement("summary"); advancedSummary.textContent = "高级设置";
+  const maxOutputTokens = document.createElement("input"); maxOutputTokens.type = "number"; maxOutputTokens.min = "16"; maxOutputTokens.max = "8192"; maxOutputTokens.required = true; maxOutputTokens.value = provider.maxOutputTokens; maxOutputTokens.setAttribute("aria-label", "单次回复 Token 上限");
+  advanced.append(advancedSummary, field("显示名称", displayName), field("API 协议", apiSelect), field("单次回复 Token 上限", maxOutputTokens), keyOption);
+  const save = document.createElement("button"); save.type = "submit"; save.className = "primary-button"; save.textContent = "保存连接";
+  let saving = false;
+  form.onsubmit = async event => {
+    event.preventDefault(); if (saving) return; saving = true; clearProviderError();
+    const payload = { name: displayName.value.trim(), api: apiSelect.value, baseUrl: baseUrl.value.trim(), requiresKey: !noKey.checked, ...(noKey.checked ? { clearApiKey: true } : {}), maxOutputTokens: Number(maxOutputTokens.value), ...(apiKey.value.trim() ? { apiKey: apiKey.value.trim() } : {}) };
+    const controls = [...form.querySelectorAll("input, select, button")].map(control => [control, control.disabled]);
+    for (const [control] of controls) control.disabled = true; save.textContent = "正在保存…";
+    try {
+      await request(`/api/chat/providers/${provider.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      apiKey.value = ""; if (await refreshProviders(selectedProviderId === provider.id ? provider.id : undefined)) providerStatus("连接已保存");
+    } catch (cause) { providerError(cause.message); }
+    finally { saving = false; for (const [control, disabled] of controls) control.disabled = disabled; save.textContent = "保存连接"; }
+  };
+  const actions = document.createElement("div"); actions.className = "provider-detail-actions"; actions.append(save);
+  form.append(fields, advanced, actions); connection.append(form); return connection;
+}
+
+async function refreshProviders(preferredId, options = {}) {
   try {
     const value = await request("/api/chat/providers"); providers = value.providers ?? [];
-    renderProviderList(preferredId); renderModelPicker();
+    renderModelPicker();
     if (preferredId && (!sessionId || requiresConfig)) {
       const provider = providers.find(item => item.id === preferredId);
       const model = provider?.defaultModel && provider.models.includes(provider.defaultModel) ? provider.defaultModel : provider?.models[0];
@@ -220,8 +324,8 @@ async function refreshProviders(preferredId) {
         if (!sessionId || requiresConfig) sessionStorage.setItem(modelChoiceKey, $("active-model").value);
       }
     }
-    return providers;
-  } catch (cause) { providerError(cause.message); return providers; }
+    renderProviderList(preferredId, options); updateComposer(); return providers;
+  } catch (cause) { providerError(cause.message); return null; }
 }
 
 function setConfigured(session) {
@@ -229,6 +333,7 @@ function setConfigured(session) {
   requiresConfig = false;
   currentProviderId = session.providerId ?? null; currentModel = session.model;
   currentProviderName = session.providerName ?? null;
+  setWorkingDirectoryState(session.workingDirectory ?? workingDirectory, session.allowWorkspaceWrites ?? allowWorkspaceWrites);
   sessionStorage.setItem(sessionKey, sessionId);
   renderModelPicker();
   if (session.providerId) $("active-model").value = choiceValue(session.providerId, session.model);
@@ -249,7 +354,7 @@ function setUnconfigured(keepSession = false) {
   researchDetails.close();
   if (!keepSession) { sessionId = null; sessionReloadRequired = false; currentProviderId = null; currentProviderName = null; currentModel = null; sessionStorage.removeItem(sessionKey); }
   requiresConfig = keepSession;
-  $("sidebar-status").textContent = keepSession ? "选择模型以恢复此对话" : providers.length ? "选择模型后开始对话" : "请先添加模型提供商";
+  $("sidebar-status").textContent = keepSession ? "选择模型以恢复此对话" : providers.length ? "选择模型后开始对话" : "先配置一个模型";
   $("sidebar-status-dot").classList.toggle("connected", !!$("active-model").value);
   $("message-input").disabled = false;
   $("send-message").disabled = !$("active-model").value;
@@ -472,6 +577,7 @@ async function selectSession(summary, { force = false } = {}) {
     if (version !== navigationVersion) return;
     // Save again at commit time: the input stays editable while the request is pending.
     saveDraft(); researchDetails.close(); sessionId = summary.sessionId; sessionReloadRequired = false; sessionStorage.setItem(sessionKey, sessionId); loadDraft(); resetResearchView(); renderMessages(session.messages ?? []);
+    setWorkingDirectoryState(session.workingDirectory ?? ".", session.allowWorkspaceWrites ?? false);
     if (session.requiresConfig) { currentProviderId = null; currentProviderName = null; currentModel = session.model; setUnconfigured(true); renderModelPicker(); }
     else setConfigured(session);
     void refreshPlans(); void refreshDocuments(); renderSessionList(); scrollToBottom();
@@ -573,6 +679,8 @@ async function consumeStream(response, assistantContent) {
 }
 
 async function sendMessage(text) {
+  const localCommand = slashCommands.find(item => item.command === text.trim());
+  if (localCommand) { runSlashCommand(localCommand); return; }
   if (turnBlocked() || !text.trim()) return;
   if (text.length > 8000) { error("消息不能超过 8000 个字符"); return; }
   saveDraft(); setSending(true);
@@ -613,10 +721,10 @@ async function restoreSession() {
 
 function openSettings() {
   closeSidebarMenu();
-  $("settings-error").hidden = true;
+  clearProviderError(); $("settings-status").hidden = true;
   addingProvider = false; $("provider-manager-layout").hidden = false; $("provider-form-card").hidden = true;
-  void refreshProviders();
   if (!$('settings-dialog').open) $('settings-dialog').showModal();
+  void refreshProviders(undefined, { preserveConnection: true });
 }
 
 function closeSidebarMenu(restoreFocus = false) {
@@ -634,23 +742,29 @@ function openAppSettings() {
 }
 
 function beginAddProvider() {
+  if (!addingProvider) { $("provider-form").reset(); $("provider-api-key").type = "password"; $("toggle-provider-key").textContent = "显示"; $("toggle-provider-key").setAttribute("aria-pressed", "false"); $("toggle-provider-key").setAttribute("aria-label", "显示 API Key"); syncNewProviderKey(); }
   addingProvider = true; $("provider-manager-layout").hidden = true; $("provider-form-card").hidden = false;
-  $("settings-error").hidden = true; $("provider-name").focus();
+  $("cancel-add-provider").hidden = providers.length === 0;
+  clearProviderError(); $("settings-status").hidden = true; $("provider-base-url").focus();
 }
 function cancelAddProvider() {
   addingProvider = false; $("provider-manager-layout").hidden = false; $("provider-form-card").hidden = true;
-  $("settings-error").hidden = true;
+  $("provider-api-key").value = ""; clearProviderError();
 }
 
 async function ensureSession() {
   if (sessionReloadRequired) throw new Error("请先重试读取此对话，再继续发送");
   if (sessionId && !requiresConfig) return;
   const choice = parseChoice();
-  if (!choice) throw new Error("请先添加提供商并选择一个模型");
+  if (!choice) throw new Error("请先配置并选择一个模型");
   const payload = { providerId: choice.providerId, model: choice.model };
-  const next = sessionId && requiresConfig
+  let next = sessionId && requiresConfig
     ? await request(`/api/chat/sessions/${sessionId}/restore`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
     : await request("/api/chat/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  if (!requiresConfig && (workingDirectory !== (next.workingDirectory ?? ".") || allowWorkspaceWrites !== (next.allowWorkspaceWrites ?? false))) {
+    const directory = await request(`/api/chat/sessions/${next.sessionId}/workspace-directory`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: workingDirectory, allowWorkspaceWrites }) });
+    next = { ...next, ...directory };
+  }
   setConfigured(next);
   if (draftContext !== sessionId) {
     const previousDraft = draftContext; draftContext = sessionId; saveDraft();
@@ -659,26 +773,24 @@ async function ensureSession() {
   if (!next.turns) showWelcome();
 }
 
-async function selectActiveModel() {
-  if (turnBlocked()) return;
-  const choice = parseChoice();
-  if (!choice) return;
+async function selectActiveModel(choice = parseChoice(), reportError = error) {
+  if (turnBlocked() || !choice) return false;
   changingModel = true; renderModelPicker(); updateComposer();
   try {
     $("active-model").value = choiceValue(choice.providerId, choice.model);
     sessionStorage.setItem(modelChoiceKey, $("active-model").value);
-    if (!sessionId) { setUnconfigured(); return; }
+    if (!sessionId) { setUnconfigured(); return true; }
     if (!requiresConfig) {
       if (currentProviderId !== choice.providerId || currentModel !== choice.model) {
         const next = await request(`/api/chat/sessions/${sessionId}/model`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(choice) });
         setConfigured(next);
       }
-      return;
+      return true;
     }
     const next = await request(`/api/chat/sessions/${sessionId}/restore`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(choice) });
-    setConfigured(next); const restored = await request(`/api/chat/sessions/${sessionId}`); renderMessages(restored.messages ?? []);
-  } catch (cause) { error(cause.message); }
-  finally { changingModel = false; renderModelPicker(); updateComposer(); renderSessionList(); }
+    setConfigured(next); const restored = await request(`/api/chat/sessions/${sessionId}`); renderMessages(restored.messages ?? []); return true;
+  } catch (cause) { reportError(cause.message); return false; }
+  finally { changingModel = false; renderModelPicker(); updateComposer(); renderSessionList(); if ($("settings-dialog").open && !addingProvider) renderProviderList(undefined, { preserveConnection: true }); }
 }
 
 $("open-settings").onclick = openSettings;
@@ -692,44 +804,74 @@ $("settings-theme-toggle").onclick = () => setTheme(document.documentElement.dat
 $("add-provider-open").onclick = beginAddProvider;
 $("cancel-add-provider").onclick = cancelAddProvider;
 $("active-model").onchange = () => void selectActiveModel();
+wireKeyToggle($("provider-api-key"), $("toggle-provider-key"));
+function syncNewProviderKey() {
+  const noKey = $("provider-no-key"), input = $("provider-api-key");
+  noKey.disabled = !["openai-responses", "openai-completions"].includes($("provider-api").value);
+  if (noKey.disabled) noKey.checked = false;
+  input.disabled = $("toggle-provider-key").disabled = noKey.checked; input.required = !noKey.checked;
+  if (noKey.checked) input.value = "";
+  $("add-provider").textContent = $("provider-first-model").value.trim() ? "保存并使用" : "保存连接";
+}
+$("provider-first-model").oninput = syncNewProviderKey;
 $("provider-preset").onchange = event => {
   const preset = event.currentTarget.selectedOptions[0];
   $("provider-name").value = preset.dataset.name;
   $("provider-api").value = preset.dataset.api;
   $("provider-base-url").value = preset.dataset.base || "";
   $("provider-no-key").checked = preset.dataset.key === "false";
-  $("provider-no-key").disabled = !["openai-responses", "openai-completions"].includes(preset.dataset.api);
-  if ($( "provider-no-key").disabled) $("provider-no-key").checked = false;
-  $("provider-api-key").disabled = $("provider-no-key").checked;
-  if ($( "provider-no-key").checked) $("provider-api-key").value = "";
-  if (preset.value === "custom") $("provider-name").select();
+  syncNewProviderKey();
 };
 $("provider-api").onchange = event => {
   const selected = event.currentTarget.selectedOptions[0], current = $("provider-base-url").value.trim();
   if (!current || current === $("provider-api").dataset.lastBase) $("provider-base-url").value = selected.dataset.base;
   $("provider-api").dataset.lastBase = selected.dataset.base;
-  const keyRequired = !["openai-responses", "openai-completions"].includes(event.currentTarget.value);
-  $("provider-no-key").disabled = keyRequired;
-  if (keyRequired) { $("provider-no-key").checked = false; $("provider-api-key").disabled = false; }
+  syncNewProviderKey();
 };
-$("provider-no-key").onchange = event => { $("provider-api-key").disabled = event.currentTarget.checked; if (event.currentTarget.checked) $("provider-api-key").value = ""; };
+$("provider-no-key").onchange = syncNewProviderKey;
 $("provider-form").onsubmit = async event => {
-  event.preventDefault(); const button = $("add-provider"); button.disabled = true; button.textContent = "正在添加…";
-  const settingsError = $("settings-error"); settingsError.hidden = true;
+  event.preventDefault(); const button = $("add-provider"); if (button.disabled || event.isComposing) return;
+  const model = $("provider-first-model").value.trim();
+  if (model && !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(model)) { providerError("请输入一个有效的模型 ID"); $("provider-first-model").focus(); return; }
+  const controls = [...$("provider-form").querySelectorAll("button, input, select")].map(control => [control, control.disabled]);
+  for (const [control] of controls) control.disabled = true; button.textContent = "正在保存…"; clearProviderError();
   try {
-    const payload = { name: $("provider-name").value.trim(), api: $("provider-api").value, baseUrl: $("provider-base-url").value.trim(), apiKey: $("provider-api-key").value, requiresKey: !$("provider-no-key").checked, models: [], maxOutputTokens: Number($("provider-max-tokens").value) };
+    const baseUrl = $("provider-base-url").value.trim(), name = $("provider-name").value.trim() || new URL(baseUrl).host;
+    const payload = { name, api: $("provider-api").value, baseUrl, apiKey: $("provider-api-key").value.trim(), requiresKey: !$("provider-no-key").checked, models: model ? [model] : [], maxOutputTokens: Number($("provider-max-tokens").value) };
     const created = await request("/api/chat/providers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     $("provider-api-key").value = ""; $("provider-name").value = "";
     addingProvider = false; $("provider-manager-layout").hidden = false; $("provider-form-card").hidden = true;
-    await refreshProviders(created.id); clearError();
-    document.querySelector('.provider-add-model input')?.focus();
-  } catch (cause) { settingsError.textContent = cause.message; settingsError.hidden = false; }
-  finally { button.disabled = false; button.textContent = "保存并配置模型"; }
+    if (!await refreshProviders(created.id)) return;
+    clearError();
+    providerStatus("连接已保存");
+    if (model) { if (await selectActiveModel({ providerId: created.id, model }, providerError)) $("settings-dialog").close(); }
+    else document.querySelector('.provider-add-model input')?.focus();
+  } catch (cause) { providerError(cause.message); }
+  finally { for (const [control, disabled] of controls) control.disabled = disabled; syncNewProviderKey(); }
 };
+$("settings-dialog").addEventListener("close", () => {
+  for (const input of document.querySelectorAll('#settings-dialog input[autocomplete="new-password"]')) { input.value = ""; input.type = "password"; const toggle = input.parentElement.querySelector(".password-toggle"); if (toggle) { toggle.textContent = "显示"; toggle.setAttribute("aria-label", "显示 API Key"); toggle.setAttribute("aria-pressed", "false"); } }
+});
 
 $("chat-form").onsubmit = event => { event.preventDefault(); void sendMessage($("message-input").value); };
-$("message-input").addEventListener("input", saveDraft);
-$("message-input").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); if (!sending) $("chat-form").requestSubmit(); } });
+$("message-input").addEventListener("input", () => { $("command-help").hidden = true; saveDraft(); updateCommandSuggestions(); });
+$("message-input").addEventListener("keydown", event => {
+  const menu = $("command-suggestions"), options = [...menu.querySelectorAll("[role=option]")];
+  if (!menu.hidden && options.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault(); commandSelection = (commandSelection + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+    options.forEach((item, index) => item.setAttribute("aria-selected", String(index === commandSelection)));
+    $("message-input").setAttribute("aria-activedescendant", options[commandSelection].id); options[commandSelection].scrollIntoView({ block: "nearest" }); return;
+  }
+  if (event.key === "Escape" && !menu.hidden) { event.preventDefault(); hideCommandSuggestions(); return; }
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229 && !menu.hidden && options.length) {
+    event.preventDefault(); const command = slashCommands.find(item => item.command === options[commandSelection]?.querySelector("code")?.textContent); if (command) runSlashCommand(command); return;
+  }
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); if (!sending) $("chat-form").requestSubmit(); }
+});
+$("working-directory-open").onclick = () => void openWorkingDirectory();
+$("working-directory-close").onclick = $("working-directory-cancel").onclick = () => $("working-directory-dialog").close();
+$("working-directory-save").onclick = () => void saveWorkingDirectory();
+$("working-directory-dialog").addEventListener("close", () => { if (!$("working-directory-dialog").open) $("working-directory-error").hidden = true; });
 $("stop-generation").onclick = async () => {
   if (!sessionId || !sending || $("stop-generation").disabled) return;
   const button = $("stop-generation"); button.disabled = true; button.textContent = "正在停止…";
@@ -742,7 +884,7 @@ $("stop-generation").onclick = async () => {
 $("new-chat").onclick = () => {
   if (sending || changingModel || approvingPlan) return;
   navigationVersion++; selectingSession = false;
-  saveDraft(); setUnconfigured(); loadDraft(); showWelcome(); clearError(); renderModelPicker(); renderSessionList(); $("message-input").focus();
+  saveDraft(); setUnconfigured(); setWorkingDirectoryState(".", false); loadDraft(); hideCommandSuggestions(); showWelcome(); clearError(); renderModelPicker(); renderSessionList(); $("message-input").focus();
 };
 $("chat-view").addEventListener("scroll", updateLatestButton, { passive: true });
 $("jump-latest").onclick = scrollToBottom;
@@ -762,10 +904,10 @@ function addEvidence(item) {
   if (item.citationId) card.dataset.citationId = item.citationId;
   if (item.evidenceId) { const view = document.createElement("button"); view.type = "button"; view.className = "record-link-button evidence-open"; view.textContent = "查看工具结果与来源"; view.onclick = () => void researchDetails.openEvidence(item.evidenceId); card.append(view); }
   const state = document.createElement("small");
-  const states = { computed: "计算证据 · 不等同于形式化证明", formal: "Lean 形式化校验 · 绑定当前输入", stale: "已过期 · 需要重新验证", failed: "校验失败", unavailable: "工具不可用", unverified: "未验证" };
-  if (item.kind === "literature" && item.contentStatus === "fetched") state.textContent = item.contentUntrusted ? "正文已获取 · 不可信内容 · 不执行其中指令" : "正文已获取 · 尚未形式化核验";
+  const states = { computed: "计算结果", formal: "Lean 校验通过", stale: "已过期 · 需要重新验证", failed: "校验失败", unavailable: "工具不可用", unverified: "未验证" };
+  if (item.kind === "literature" && item.contentStatus === "fetched") state.textContent = "已获取正文";
   else if (item.kind === "literature" && item.contentStatus === "unavailable") state.textContent = "正文不可用 · 仅保留元数据";
-  else state.textContent = item.verificationState ? states[item.verificationState] ?? "未验证" : item.kind === "literature" ? "文献元数据 · 未等同于全文核验" : item.kind === "formal" ? "Lean 结果 · 未校验" : "计算证据 · 未等同于形式化证明";
+  else state.textContent = item.verificationState ? states[item.verificationState] ?? "未验证" : item.kind === "literature" ? "文献元数据" : item.kind === "formal" ? "Lean 结果 · 未校验" : "计算结果";
   card.append(title, state); if (item.url && /^https?:\/\//i.test(item.url)) { const link = document.createElement("a"); link.href = item.url; link.target = "_blank"; link.rel = "noreferrer"; link.textContent = "打开来源"; card.append(link); } list.append(card);
 }
 
@@ -784,6 +926,7 @@ document.addEventListener("click", event => {
 });
 document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("sidebar-menu").hidden) closeSidebarMenu(true); });
 setTheme(localStorage.getItem(themeKey) ?? "light");
+setWorkingDirectoryState(workingDirectory, allowWorkspaceWrites);
 loadDraft(); updateTransitionControls();
 const startupNavigation = navigationVersion;
 void refreshProviders().then(() => navigationVersion === startupNavigation && !sending && !selectingSession && !changingModel && !approvingPlan ? restoreSession() : refreshSessions());

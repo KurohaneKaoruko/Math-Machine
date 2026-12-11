@@ -36,7 +36,7 @@ export function createResearchDetails({ request, getSessionId, isSending, onDocu
     });
     return control;
   };
-  const sourceLinks = (evidence = [], citations = [], emptyText = "没有关联的证据或文献；正文仍为未验证研究内容。") => {
+  const sourceLinks = (evidence = [], citations = [], emptyText = "暂无关联来源") => {
     const section = element("section", "detail-section"); section.append(element("h3", "", "来源与验证"));
     for (const item of evidence) section.append(button(`${item.toolId || item.id} · ${verificationLabels[item.verificationState] || "查看记录"}`, () => openEvidence(item.id), "detail-source-button"));
     for (const item of citations) {
@@ -70,11 +70,12 @@ export function createResearchDetails({ request, getSessionId, isSending, onDocu
       target.replaceChildren(metadata([["工具", `${item.toolId} · ${item.toolVersion}`], ["验证状态", verificationLabels[item.verificationState] || item.verificationState], ["证据 ID", item.id], ["来源任务 / 会话", item.sourceTaskId], ["输入摘要", item.inputDigest], ["结果摘要", value.resultDigest]]));
       let result;
       try { if (!value.result.truncated) result = JSON.parse(value.result.text); } catch {}
-      if (item.kind === "calculation" && typeof result?.result?.display === "string") target.append(textBlock("计算输出（不等于完整证明）", result.result.display));
+      if (item.kind === "calculation" && typeof result?.result?.display === "string") target.append(textBlock("计算输出", result.result.display));
       const raw = element("details", "detail-section"); raw.append(element("summary", "", value.result.truncated ? "原始工具记录（已截断）" : "原始工具记录"), scrollText(result ? JSON.stringify(result, null, 2) : value.result.text, "原始工具记录"));
       target.append(raw);
       if (value.result.truncated) target.append(element("p", "detail-warning", `原结果 ${value.result.totalBytes} 字节，仅显示前 ${value.result.limitBytes} 字节；验证状态只绑定记录中的输入与工具版本。`));
-      target.append(sourceLinks([], value.citations, "没有附带文献引用；工具验证状态以本记录为准，不等于完整证明。"), copy(value.result.text));
+      if (value.citations.length) target.append(sourceLinks([], value.citations));
+      target.append(copy(value.result.text));
       if (value.citationsTruncated) target.append(element("p", "detail-warning", "仅显示前 16 条引用；其余引用 ID 保留在证据记录中。"));
     } catch (cause) { if (state.alive()) fail(cause); }
   }
@@ -83,9 +84,8 @@ export function createResearchDetails({ request, getSessionId, isSending, onDocu
     try {
       const value = await request(url(state.session, `plans/${encodeURIComponent(id)}/summary`)); if (!state.alive()) return;
       target.replaceChildren(metadata([["结果状态", summaryLabels[value.status] || value.status], ["计划修订", value.revision], ["已记录任务", value.totalFindings], ["未完成任务", value.incompleteTaskIds.length], ["尚未启动子问题", value.missingSubproblemIds.join("、") || "无"]]));
-      target.append(element("p", "detail-warning", value.verificationBoundary));
       if (value.totalConflicts) {
-        target.append(element("p", "detail-warning", `发现 ${value.totalConflicts} 组显式冲突。不能用模型多数意见替代验证；下方最多列出 16 组、每组 16 个来源。`));
+        target.append(element("p", "detail-warning", `发现 ${value.totalConflicts} 组结论冲突，最多展示 16 组、每组 16 个来源。`));
         for (const conflict of value.conflicts) {
           const sources = element("details", "detail-section"); sources.append(element("summary", "", `冲突：${conflict.claim}${conflict.truncated ? "（预览已截断）" : ""}`));
           for (const finding of conflict.findings) sources.append(button(`复查 ${finding.sourceTaskId}`, () => openTask(finding.sourceTaskId), "detail-source-button"));

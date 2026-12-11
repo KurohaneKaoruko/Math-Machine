@@ -2,7 +2,7 @@ const node = (tag, className = "", text = "") => Object.assign(document.createEl
 const button = (text, className = "secondary-button") => Object.assign(node("button", className, text), { type: "button" });
 const validModel = value => /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value);
 
-export function renderProviderModels(provider, { request, onSaved, onError, clearError }) {
+export function renderProviderModels(provider, { request, onSaved, onError, clearError, isSelected = () => false, canUse = true, onUse = async () => {} }) {
   const catalog = node("section", "provider-detail-section model-catalog");
   catalog.dataset.providerId = provider.id;
   let saving = false;
@@ -27,19 +27,22 @@ export function renderProviderModels(provider, { request, onSaved, onError, clea
   function renderList() {
     list.replaceChildren();
     const models = provider.models.filter(model => model.toLowerCase().includes(search.value.trim().toLowerCase()));
-    if (!models.length) list.append(node("p", "provider-model-empty", provider.models.length ? "没有匹配的模型" : "尚未添加模型。获取列表后勾选添加，或输入模型 ID。"));
+    if (!models.length) list.append(node("p", "provider-model-empty", provider.models.length ? "没有匹配的模型" : "输入模型 ID，或获取模型列表。"));
     for (const model of models) {
       const row = node("div", "provider-model-row"), actions = node("div", "provider-model-actions");
+      const selected = isSelected(model); row.dataset.selected = String(selected);
+      const use = button(selected ? "当前" : "使用", selected ? "quiet-button model-use selected" : "secondary-button model-use");
+      use.dataset.useModel = "true"; use.dataset.selected = String(selected); use.dataset.unavailable = String(provider.requiresKey && !provider.hasApiKey); use.disabled = selected || !canUse;
+      use.setAttribute("aria-label", `${selected ? "当前模型" : "使用模型"} ${model}`);
+      use.onclick = async () => { if (saving || !catalog.isConnected) return; try { await onUse(model); } catch (cause) { onError(cause.message); } }; actions.append(use);
       if (provider.defaultModel === model) actions.append(node("span", "provider-default-badge", "默认"));
-      else {
-        const makeDefault = button("设为默认", "quiet-button"); makeDefault.onclick = () => void save(provider.models, model, makeDefault); actions.append(makeDefault);
-      }
+      else { const makeDefault = button("设为默认", "quiet-button"); makeDefault.onclick = () => void save(provider.models, model, makeDefault); actions.append(makeDefault); }
       const remove = button("移除", "quiet-button provider-model-delete"); remove.setAttribute("aria-label", `移除模型 ${model}`);
       remove.onclick = () => { const next = provider.models.filter(item => item !== model); void save(next, provider.defaultModel === model ? next[0] ?? null : provider.defaultModel, remove); };
       actions.append(remove); row.append(node("strong", "", model), actions); list.append(row);
     }
   }
-  search.oninput = renderList; renderList(); catalog.append(search, list);
+  search.oninput = renderList; renderList();
   const add = node("form", "provider-add-model"), input = Object.assign(node("input"), { type: "text", placeholder: "输入模型 ID", maxLength: 128, required: true });
   input.setAttribute("aria-label", "手动添加模型 ID"); input.autocomplete = "off"; input.spellcheck = false;
   const submit = button("添加模型"); submit.type = "submit"; add.append(input, submit);
@@ -54,7 +57,7 @@ export function renderProviderModels(provider, { request, onSaved, onError, clea
     }
   };
   input.addEventListener("keydown", event => { if (event.key === "Enter" && (event.isComposing || event.keyCode === 229)) event.preventDefault(); });
-  catalog.append(add);
+  catalog.append(search, list, add);
   const results = node("section", "model-discovery"); results.hidden = true; results.setAttribute("aria-label", "可添加的模型"); catalog.append(results);
   discover.onclick = async () => {
     discover.disabled = true; discover.textContent = "正在获取…"; clearError();

@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 
-const replyCode = 'roots = [-1, 1]\nassert all(x*x == 1 for x in roots), "Candidate checks do not prove all solutions"';
+const replyCode = 'roots = [-1, 1]\nassert all(root * root == 1 for root in roots), "root verification"';
 export const replyFixture = [
-  "已生成待审研究计划。", "", "## 先核对假设", "",
-  "- **计算**只提供证据，完整结论仍需证明。",
-  String.raw`- 对方程 \(x^2-1=0\)，先检查 $x\in\{-1,1\}$。`, "",
+  "计划已建立。", "", "## 解方程", "",
+  String.raw`- \(x^2-1=(x-1)(x+1)\)，实数根为 \(-1,1\)。`,
+  String.raw`- 检查：$(-1)^2=1$ 且 $1^2=1$。`, "",
   String.raw`\[x^2-1=(x-1)(x+1)\]`, "",
   "```python", replyCode, "```", "",
-  "| 方法 | 输入 | 输出 | 边界 | 后续 |", "| --- | --- | --- | --- | --- |",
-  "| 因式分解 | 多项式 | 候选根 | 不是完整证明 | 检查全部解 |",
+  "| 方法 | 输入 | 结果 | 检查 |", "| --- | --- | --- | --- |",
+  "| 因式分解 | 多项式 | −1、1 | 代回原式 |",
 ].join("\n");
 
 export async function checkInitialReply({ evaluate, waitFor, capture }) {
   const result = await evaluate(`(() => { const reply = document.querySelector('.assistant .message-content'); return { heading: reply.querySelector('h2')?.textContent, listItems: reply.querySelectorAll('li').length, formulas: reply.querySelectorAll('.katex').length, accessibleFormulas: reply.querySelectorAll('math').length, code: reply.querySelector('pre code')?.textContent, table: !!reply.querySelector('table'), hasExternalImages: !!reply.querySelector('img') }; })()`);
-  assert.deepEqual(result, { heading: "先核对假设", listItems: 2, formulas: 3, accessibleFormulas: 3, code: replyCode, table: true, hasExternalImages: false });
+  assert.deepEqual(result, { heading: "解方程", listItems: 2, formulas: 5, accessibleFormulas: 5, code: replyCode, table: true, hasExternalImages: false });
   await evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.richReplyCopied = text; } } }); document.querySelector('.assistant .copy-message').click()");
   await waitFor("typeof window.richReplyCopied === 'string'", "formatted answer is copied from its original Markdown source");
   assert.equal(await evaluate("window.richReplyCopied"), replyFixture);
