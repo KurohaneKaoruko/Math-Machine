@@ -58,6 +58,8 @@ node dist/src/cli/main.js web --host 127.0.0.1 --port 8787 --data-root ./runs/we
 | `POST` | `/api/chat/providers/{id}/discover` | `{preview:true}` 只读返回模型列表，不写目录；省略或传 `false` 保留原有发现并加入行为，均不调用推理接口 |
 | `GET` / `POST` | `/api/chat/sessions/{id}/documents` | 列出工作区文档；或将可见对话保存为草稿（`{title?}`） |
 | `GET` | `/api/chat/sessions/{id}/plans` | 列出本会话工作区的研究计划 |
+| `GET` | `/api/chat/workspace-directories?path=.` | 浏览管理员配置的项目根下可用目录 |
+| `GET` / `PATCH` | `/api/chat/sessions/{id}/workspace-directory` | 读取或设置会话目录；PATCH `{path, allowWorkspaceWrites}` |
 | `PATCH` | `/api/chat/sessions/{id}/plans/{planId}/edit` | 按 `expectedVersion` 修改目标、子问题、成功标准、未知项或预算 |
 | `POST` | `/api/chat/sessions/{id}/plans/{planId}/approve` | 用户明确批准当前草稿版本；批准前不能启动子 Agent |
 | `POST` | `/api/chat/sessions/{id}/plans/{planId}/cancel` | 取消计划并中止当前活动委派 |
@@ -119,6 +121,7 @@ curl -N -sS -X POST http://127.0.0.1:8787/api/chat/sessions/<session-id>/message
 - 活跃会话凭据除按会话脱敏外，也通过当前进程内的动态凭据登记清理工具输出、错误、SSE、持久化数据和导出；流式文本清理会保留跨 delta 的凭据前缀/重叠片段，再增量发出安全内容。
 - 每次 Agent 活动默认受 16 次模型请求、64 次工具调用、10 分钟活动时间与 96 KiB 上下文限制；上下文仅丢弃完整旧对话轮次，不能容纳当前问题时会明确失败。子任务另受批准计划的任务数、并发、轮次和时间预算限制。
 - 研究计划创建后为 `draft`，页面列出子问题、依赖、成功标准、未知项和预算；仅用户批准操作可改为 `approved`。计划、文档和工具都按会话工作区校验归属，不能通过猜测资源 ID 跨会话访问。
+- 输入 `/` 可查看 `/workspace`、`/help` 命令。项目目录根由服务管理员配置；文件写入默认关闭，聊天工具不执行项目代码。
 - `baseUrl` 必须是 HTTP(S) 地址；非本机 HTTP 地址被拒绝，生产部署应使用 HTTPS。服务默认只监听回环地址；如需远程访问，应在前置代理中提供认证、TLS 和超时控制。
 - 文献、Lean、委派和其他研究能力未配置时返回明确的不可用状态，不以 Mock 结果伪装成功。数学 worker 的计算结果也不自动等同于形式化证明。
 

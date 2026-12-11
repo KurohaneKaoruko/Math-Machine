@@ -1,6 +1,6 @@
 import { Agent, type AgentEvent, type AgentMessage, type AgentTool } from "@earendil-works/pi-agent-core";
 import { randomUUID } from "node:crypto";
-import { createMathWorkbenchRegistry, registerWorkbenchResearchTools, type WorkbenchToolRegistry } from "../research/workbench-tools.js";
+import { createMathWorkbenchRegistry, registerProjectWorkspaceTools, registerWorkbenchResearchTools, type WorkbenchToolRegistry } from "../research/workbench-tools.js";
 import { WorkbenchStore } from "../storage/workbench-store.js";
 import { redactor, streamingRedactor } from "../storage/redaction.js";
 import { createWorkbenchAgent, type WorkbenchAgentConfig, type WorkbenchModelApi } from "../agents/workbench-agent.js";
@@ -13,6 +13,7 @@ import type { LeanEnvironmentConfig } from "../research/workbench-schemas.js";
 import { readWorkbenchContext } from "../research/workbench-context.js";
 import { readResearchEvidence, readResearchTask } from "../research/workbench-inspection.js";
 import { boundWorkbenchAgent, type WorkbenchAgentUsage, type WorkbenchAgentLimits } from "../agents/workbench-runtime.js";
+import { ProjectWorkspace } from "../research/project-workspace.js";
 
 const SESSION_TTL_MS = 4 * 60 * 60 * 1000;
 const MAX_SESSIONS = 64;
@@ -21,9 +22,9 @@ const MAX_USER_CHARS = 8000;
 
 interface ChatSession {
   id: string; workspaceId?: string; agent: Agent; tools: AgentTool<any>[]; usage: WorkbenchAgentUsage; apiKey: string; model: string; baseUrl: string; api: WorkbenchModelApi;
-  providerId?: string; providerName?: string; turns: number; active: boolean; stopRequested?: boolean; lastUsedAt: number; persisted: boolean;
+  providerId?: string; providerName?: string; workingDirectory: string; allowWorkspaceWrites: boolean; turns: number; active: boolean; stopRequested?: boolean; lastUsedAt: number; persisted: boolean;
 }
-export interface ChatSessionView { sessionId: string; model: string; baseUrl: string; api: WorkbenchModelApi; providerId?: string; providerName?: string; turns: number }
+export interface ChatSessionView { sessionId: string; model: string; baseUrl: string; api: WorkbenchModelApi; providerId?: string; providerName?: string; workingDirectory: string; allowWorkspaceWrites: boolean; turns: number }
 export interface ChatVisibleMessage { role: "user" | "assistant"; text: string; activity?: Array<Extract<ChatEvent, { type: "tool" }>>; incomplete?: boolean; activityTruncated?: boolean }
 export interface ChatSessionState extends ChatSessionView { messages: ChatVisibleMessage[]; active: boolean; requiresConfig?: boolean }
 export interface ChatSessionSummary extends ChatSessionView { active: boolean; requiresConfig?: boolean; title?: string; preview?: string }
@@ -43,6 +44,8 @@ export interface ChatSessionManagerOptions {
   createAgent?: (config: ChatAgentConfig, tools: AgentTool<any>[]) => Agent;
   store?: WorkbenchStore;
   workspaceId?: string;
+  workspaceRoot?: string;
+  projectWorkspace?: ProjectWorkspace;
   literature?: LiteratureService;
   lean?: { config: LeanEnvironmentConfig };
   agentLimits?: Partial<WorkbenchAgentLimits>;
@@ -74,7 +77,8 @@ export class ChatSessionManager {
   private readonly providers = new Map<string, PrivateChatProvider>();
   private readonly childConfigs = new Map<string, { current: ChatAgentConfig }>();
   private providersLoaded = false;
-  constructor(private readonly options: ChatSessionManagerOptions = {}) {}
+  private readonly projectWorkspace: ProjectWorkspace;
+  constructor(private readonly options: ChatSessionManagerOptions = {}) { this.projectWorkspace = options.projectWorkspace ?? new ProjectWorkspace(options.workspaceRoot); }
 
   create(value: unknown): ChatSessionView { return this.createSession(this.validateConfig(value)); }
 
@@ -218,7 +222,7 @@ export class ChatSessionManager {
     this.expireOldSessions();
     const current = [...this.sessions.values()].map(session => ({ ...this.view(session), active: session.active, title: this.firstUserMessage(session), preview: this.lastUserMessage(session) }));
     const persisted = this.options.store
-      ? this.options.store.listSessions(this.options.workspaceId).filter(saved => !this.sessions.has(saved.id)).map(saved => ({ sessionId: saved.id, model: saved.model, baseUrl: "", api: "openai-responses" as const, providerName: saved.provider, turns: Math.floor(saved.messageCount / 2), active: false, requiresConfig: true, title: this.options.store!.firstUserMessage(saved.id) ?? "", preview: this.options.store!.lastUserMessage(saved.id) ?? "" }))
+      ? this.options.store.listSessions(this.options.workspaceId).filter(saved => !this.sessions.has(saved.id)).map(saved => ({ sessionId: saved.id, model: saved.model, baseUrl: "", api: "openai-responses" as const, providerName: saved.provider, workingDirectory: saved.workingDirectory ?? ".", allowWorkspaceWrites: saved.allowWorkspaceWrites ?? false, turns: Math.floor(saved.messageCount / 2), active: false, requiresConfig: true, title: this.options.store!.firstUserMessage(saved.id) ?? "", preview: this.options.store!.lastUserMessage(saved.id) ?? "" }))
       : [];
     return [...current, ...persisted];
   }
@@ -266,9 +270,10 @@ export class ChatSessionManager {
       const plans = new ResearchPlanManager(this.options.store);
       for (const plan of plans.list(saved.workspaceId)) if (plan.status === "running") plans.setStatus(plan.id, "paused");
     }
-    const tools = this.toolsForChat(config, sessionId, workspaceId), agent = this.options.createAgent ? this.options.createAgent(config, tools) : createWorkbenchAgent(config, tools);
+    const workingDirectory = saved?.workingDirectory ?? ".", allowWorkspaceWrites = saved?.allowWorkspaceWrites ?? false;
+    const tools = this.toolsForChat(config, sessionId, workspaceId, workingDirectory, allowWorkspaceWrites), agent = this.options.createAgent ? this.options.createAgent(config, tools) : createWorkbenchAgent(config, tools);
     const usage = boundWorkbenchAgent(agent, this.options.agentLimits);
-    const session: ChatSession = { id: sessionId, ...(workspaceId ? { workspaceId } : {}), agent, tools, usage, apiKey: config.apiKey, model: config.model, baseUrl: config.baseUrl, api: config.api ?? (config.protocol === "chat-completions" ? "openai-completions" : "openai-responses"), ...(profile ? { providerId: profile.id, providerName: profile.name } : {}), turns: Math.floor(messageCount / 2), active: false, lastUsedAt: Date.now(), persisted: false };
+    const session: ChatSession = { id: sessionId, ...(workspaceId ? { workspaceId } : {}), agent, tools, usage, apiKey: config.apiKey, model: config.model, baseUrl: config.baseUrl, api: config.api ?? (config.protocol === "chat-completions" ? "openai-completions" : "openai-responses"), ...(profile ? { providerId: profile.id, providerName: profile.name } : {}), workingDirectory, allowWorkspaceWrites, turns: Math.floor(messageCount / 2), active: false, lastUsedAt: Date.now(), persisted: false };
     this.childConfigs.set(sessionId, { current: config });
     if (this.options.store && !this.options.store.getSession(session.id)) {
       this.options.store.createSession({ id: session.id, workspaceId: workspaceId!, model: this.sanitizeText(session, config.model), provider: this.sanitizeText(session, profile?.name ?? "custom") }); session.persisted = true;
@@ -284,17 +289,48 @@ export class ChatSessionManager {
     const provider = this.requireProvider(providerId), selectedModel = this.validateProviderModel(provider, model);
     if (provider.requiresKey && !provider.apiKey) throw new Error("此提供商需要重新配置 API Key");
     const config = this.providerConfig(provider, selectedModel);
-    const nextAgent = this.options.createAgent ? this.options.createAgent(config, session.tools) : createWorkbenchAgent(config, session.tools);
+    const tools = this.toolsForChat(config, sessionId, session.workspaceId, session.workingDirectory, session.allowWorkspaceWrites);
+    const nextAgent = this.options.createAgent ? this.options.createAgent(config, tools) : createWorkbenchAgent(config, tools);
     nextAgent.state.messages = this.handoffMessages(session.agent.state.messages);
     const nextUsage = boundWorkbenchAgent(nextAgent, this.options.agentLimits);
     if (session.apiKey !== config.apiKey) {
       if (session.apiKey) this.options.store?.unregisterSecret(session.apiKey);
       if (config.apiKey) this.options.store?.registerSecret(config.apiKey);
     }
-    session.agent = nextAgent; session.usage = nextUsage; session.apiKey = config.apiKey; session.model = selectedModel; session.baseUrl = config.baseUrl; session.api = config.api!; session.providerId = provider.id; session.providerName = provider.name; session.lastUsedAt = Date.now();
+    session.agent = nextAgent; session.tools = tools; session.usage = nextUsage; session.apiKey = config.apiKey; session.model = selectedModel; session.baseUrl = config.baseUrl; session.api = config.api!; session.providerId = provider.id; session.providerName = provider.name; session.lastUsedAt = Date.now();
     this.childConfigs.set(sessionId, { current: config });
     if (this.options.store && session.persisted) this.options.store.setSessionModel(session.id, this.sanitizeText(session, selectedModel), this.sanitizeText(session, provider.name));
     return this.view(session);
+  }
+
+  workingDirectory(sessionId: string) {
+    const live = this.sessions.get(sessionId), saved = this.options.store?.getSession(sessionId);
+    if (!live && !saved) throw new Error("聊天会话不存在");
+    return { workingDirectory: live?.workingDirectory ?? saved?.workingDirectory ?? ".", allowWorkspaceWrites: live?.allowWorkspaceWrites ?? saved?.allowWorkspaceWrites ?? false };
+  }
+
+  browseWorkingDirectory(path = ".") {
+    return this.projectWorkspace.listDirectories(path);
+  }
+
+  setWorkingDirectory(sessionId: string, path: unknown, allowWorkspaceWrites: unknown) {
+    if (typeof allowWorkspaceWrites !== "boolean") throw new Error("文件写入权限必须明确选择");
+    const workingDirectory = this.projectWorkspace.normalizeDirectory(path), session = this.sessions.get(sessionId), saved = this.options.store?.getSession(sessionId);
+    if (!session && !saved) throw new Error("聊天会话不存在");
+    if (session?.active || saved?.active) throw new Error("生成期间不能更改工作目录；请先停止或等待回复结束");
+    if (!session) {
+      this.options.store!.setSessionWorkingDirectory(sessionId, workingDirectory, allowWorkspaceWrites);
+      return { sessionId, workingDirectory, allowWorkspaceWrites };
+    }
+    const current = this.childConfigs.get(sessionId)?.current;
+    if (!current) throw new Error("当前会话模型配置不可用，请重新连接模型");
+    const tools = this.toolsForChat(current, sessionId, session.workspaceId, workingDirectory, allowWorkspaceWrites);
+    const agent = this.options.createAgent ? this.options.createAgent(current, tools) : createWorkbenchAgent(current, tools);
+    agent.state.messages = this.handoffMessages(session.agent.state.messages);
+    const usage = boundWorkbenchAgent(agent, this.options.agentLimits);
+    if (this.options.store && session.persisted) this.options.store.setSessionWorkingDirectory(sessionId, workingDirectory, allowWorkspaceWrites);
+    session.agent = agent; session.tools = tools; session.usage = usage; session.workingDirectory = workingDirectory; session.allowWorkspaceWrites = allowWorkspaceWrites;
+    return { sessionId, workingDirectory, allowWorkspaceWrites };
   }
 
   async prompt(sessionId: string, text: unknown, signal: AbortSignal, onEvent: (event: ChatEvent) => void) {
@@ -478,7 +514,7 @@ export class ChatSessionManager {
     const session = this.sessions.get(sessionId);
     if (!session) {
       const saved = this.options.store?.getSession(sessionId); if (!saved) throw new Error("聊天会话已过期，请重新配置提供商");
-      return { sessionId, model: saved.model, baseUrl: "", api: "openai-responses", providerName: saved.provider, turns: Math.floor(saved.messageCount / 2), messages: this.savedMessages(sessionId), active: false, requiresConfig: true };
+      return { sessionId, model: saved.model, baseUrl: "", api: "openai-responses", providerName: saved.provider, workingDirectory: saved.workingDirectory ?? ".", allowWorkspaceWrites: saved.allowWorkspaceWrites ?? false, turns: Math.floor(saved.messageCount / 2), messages: this.savedMessages(sessionId), active: false, requiresConfig: true };
     }
     const messages: Array<{ role: "user" | "assistant"; text: string }> = [];
     for (const message of session.agent.state.messages) {
@@ -501,7 +537,7 @@ export class ChatSessionManager {
   private evict(session: ChatSession) { if (session.apiKey) this.options.store?.unregisterSecret(session.apiKey); session.apiKey = ""; this.delegators.delete(session.id); this.childConfigs.delete(session.id); this.sessions.delete(session.id); }
   private require(id: string) { const session = this.sessions.get(id); if (!session) throw new Error("聊天会话已过期，请重新配置 API"); if (!session.active && Date.now() - session.lastUsedAt > SESSION_TTL_MS) { this.evict(session); throw new Error("聊天会话已过期，请重新配置 API"); } session.lastUsedAt = Date.now(); return session; }
   private expireOldSessions() { const now = Date.now(); for (const session of this.sessions.values()) if (!session.active && now - session.lastUsedAt > SESSION_TTL_MS) this.evict(session); }
-  private view(session: ChatSession): ChatSessionView { return { sessionId: session.id, model: this.sanitizeText(session, session.model), baseUrl: this.sanitizeText(session, session.baseUrl), api: session.api, ...(session.providerId ? { providerId: session.providerId } : {}), ...(session.providerName ? { providerName: this.sanitizeText(session, session.providerName) } : {}), turns: session.turns }; }
+  private view(session: ChatSession): ChatSessionView { return { sessionId: session.id, model: this.sanitizeText(session, session.model), baseUrl: this.sanitizeText(session, session.baseUrl), api: session.api, ...(session.providerId ? { providerId: session.providerId } : {}), ...(session.providerName ? { providerName: this.sanitizeText(session, session.providerName) } : {}), workingDirectory: session.workingDirectory, allowWorkspaceWrites: session.allowWorkspaceWrites, turns: session.turns }; }
   private subscribe(session: ChatSession, onEvent: (event: ChatEvent) => void) {
     const stream = streamingRedactor([...this.sessions.values()].map(active => active.apiKey).filter(Boolean));
     const emitText = (text: string) => { if (text) onEvent({ type: "token", text }); };
@@ -617,14 +653,19 @@ export class ChatSessionManager {
     const existing = this.options.store.getWorkspace(id); if (existing) return existing.id;
     return this.options.store.createWorkspace({ id, title: "数学研究工作区", goal: "通过 Pi Agent 开展数学研究" }).id;
   }
-  private toolsForChat(config: ChatAgentConfig, sessionId: string, workspaceId?: string) {
-    if (!this.options.store) return createMathWorkbenchRegistry({ literature: this.options.literature }).nativeTools();
+  private toolsForChat(config: ChatAgentConfig, sessionId: string, workspaceId?: string, workingDirectory = ".", allowWorkspaceWrites = false) {
+    if (!this.options.store) {
+      const registry = createMathWorkbenchRegistry({ literature: this.options.literature });
+      registerProjectWorkspaceTools(registry, this.projectWorkspace, workingDirectory, allowWorkspaceWrites);
+      return registry.nativeTools();
+    }
     const store = this.options.store;
     if (!workspaceId) throw new Error("聊天工作区不可用");
     const registry = createMathWorkbenchRegistry({
       literature: this.options.literature ? new LiteratureService(this.options.literature.provider, store, workspaceId) : undefined,
       lean: this.options.lean ? { config: this.options.lean.config, store: this.options.store, workspaceId } : undefined,
     });
+    registerProjectWorkspaceTools(registry, this.projectWorkspace, workingDirectory, allowWorkspaceWrites);
     const plans = new ResearchPlanManager(store), documents = new ResearchDocumentManager(store), aggregator = new ResearchAggregator(store, plans);
     let delegateRegistry: WorkbenchToolRegistry | undefined;
     const delegator = new ResearchDelegator(

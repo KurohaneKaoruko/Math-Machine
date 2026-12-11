@@ -11,6 +11,7 @@ services:
       MATH_MACHINE_WEB_HOST: "0.0.0.0"
       MATH_MACHINE_WEB_PORT: "8787"
       MATH_MACHINE_DATA_ROOT: "/data"
+      MATH_MACHINE_WORKSPACE_ROOT: "/workspace"
       MATH_MACHINE_PYTHON: "/opt/math-venv/bin/python"
       MATH_MACHINE_WEB_MAX_BODY_BYTES: "1048576"
       MATH_MACHINE_WEB_MAX_SSE: "32"
@@ -18,6 +19,7 @@ services:
       - "127.0.0.1:${MATH_MACHINE_WEB_PORT:-8787}:8787"
     volumes:
       - math-machine-data:/data
+      - "${MATH_MACHINE_WORKSPACE_PATH:-.}:/workspace"
     read_only: true
     tmpfs:
       - /tmp:mode=1777,size=256m

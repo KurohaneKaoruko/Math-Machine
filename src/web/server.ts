@@ -29,6 +29,7 @@ export interface WebServerOptions {
   host?: string;
   port?: number;
   dataRoot?: string;
+  workspaceRoot?: string;
   staticRoot?: string;
   maxBodyBytes?: number;
   maxHistoryLimit?: number;
@@ -63,6 +64,7 @@ export class WebServer {
   readonly host: string;
   readonly port: number;
   readonly dataRoot: string;
+  readonly workspaceRoot: string;
   readonly staticRoot: string;
   readonly maxBodyBytes: number;
   readonly maxHistoryLimit: number;
@@ -83,6 +85,7 @@ export class WebServer {
     this.port = options.port ?? Number(process.env.MATH_MACHINE_WEB_PORT ?? 8787);
     if (!Number.isInteger(this.port) || this.port < 0 || this.port > 65535) throw new Error("Invalid web port");
     this.dataRoot = resolve(options.dataRoot ?? process.env.MATH_MACHINE_DATA_ROOT ?? "runs/web");
+    this.workspaceRoot = resolve(options.workspaceRoot ?? process.env.MATH_MACHINE_WORKSPACE_ROOT ?? process.cwd());
     this.staticRoot = resolve(options.staticRoot ?? join(dirname(fileURLToPath(import.meta.url)), "public"));
     this.maxBodyBytes = options.maxBodyBytes ?? Number(process.env.MATH_MACHINE_WEB_MAX_BODY_BYTES ?? DEFAULT_BODY_LIMIT);
     this.maxHistoryLimit = options.maxHistoryLimit ?? DEFAULT_HISTORY_LIMIT;
@@ -92,7 +95,7 @@ export class WebServer {
     if (!Number.isSafeInteger(this.maxSseConnections) || this.maxSseConnections < 1 || this.maxSseConnections > 256) throw new Error("Invalid web SSE connection limit");
     this.ensureDataRoot();
     this.customChatSessions = options.chatSessions !== undefined;
-    this.chatSessions = options.chatSessions ?? new ChatSessionManager();
+    this.chatSessions = options.chatSessions ?? new ChatSessionManager({ workspaceRoot: this.workspaceRoot });
     this.server = createServer((request, response) => { void this.handle(request, response); });
     this.server.on("clientError", (_error, socket) => { socket.destroy(); });
   }
@@ -296,7 +299,7 @@ export class WebServer {
   private ensureChatSessions() {
     if (!this.workbenchStore) {
       this.workbenchStore = new WorkbenchStore(join(this.dataRoot, "workbench"));
-      if (!this.customChatSessions) this.chatSessions = new ChatSessionManager({ store: this.workbenchStore });
+      if (!this.customChatSessions) this.chatSessions = new ChatSessionManager({ store: this.workbenchStore, workspaceRoot: this.workspaceRoot });
     }
     return this.chatSessions;
   }
@@ -409,6 +412,9 @@ export class WebServer {
         if (!action && request.method === "DELETE") return this.send(response, 200, manager.removeProvider(providerId));
       }
       if (request.method === "GET" && pathname === "/api/chat/sessions") return this.send(response, 200, { sessions: this.ensureChatSessions().list() });
+      if (request.method === "GET" && pathname === "/api/chat/workspace-directories") {
+        return this.send(response, 200, this.ensureChatSessions().browseWorkingDirectory(url.searchParams.get("path") ?? "."));
+      }
       if (request.method === "POST" && pathname === "/api/chat/sessions") {
         const input = await this.body(request); ownKeys(input, ["baseUrl", "model", "apiKey", "maxOutputTokens", "protocol", "providerId"]);
         try { return this.send(response, 201, typeof input.providerId === "string" ? this.ensureChatSessions().createFromProvider(input.providerId, input.model) : this.ensureChatSessions().create(input)); }
@@ -449,12 +455,18 @@ export class WebServer {
         }
         throw new HttpError(404, "not_found", "Not found");
       }
-      const chatMatch = pathname.match(/^\/api\/chat\/sessions\/([0-9a-f-]{36})(?:\/(messages|stop|restore|documents|model|workspace))?$/i);
+      const chatMatch = pathname.match(/^\/api\/chat\/sessions\/([0-9a-f-]{36})(?:\/(messages|stop|restore|documents|model|workspace|workspace-directory))?$/i);
       if (chatMatch) {
         const chatSessions = this.ensureChatSessions();
         const sessionId = chatMatch[1]!, action = chatMatch[2];
         if (!action && request.method === "GET") return this.send(response, 200, chatSessions.inspect(sessionId));
         if (action === "workspace" && request.method === "GET") return this.send(response, 200, chatSessions.workspaceStatus(sessionId));
+        if (action === "workspace-directory" && request.method === "GET") return this.send(response, 200, chatSessions.workingDirectory(sessionId));
+        if (action === "workspace-directory" && request.method === "PATCH") {
+          const input = await this.body(request); ownKeys(input, ["path", "allowWorkspaceWrites"]);
+          try { return this.send(response, 200, chatSessions.setWorkingDirectory(sessionId, input.path, input.allowWorkspaceWrites)); }
+          catch (error) { throw new HttpError(400, "invalid_working_directory", errorMessage(error)); }
+        }
         if (!action && request.method === "DELETE") { chatSessions.delete(sessionId); return this.send(response, 200, { deleted: true }); }
         if (action === "documents" && request.method === "GET") {
           return this.send(response, 200, { documents: chatSessions.listDocuments(sessionId) });

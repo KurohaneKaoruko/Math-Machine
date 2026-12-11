@@ -1,5 +1,5 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { arr, compile, int, obj, opt, oneOf, str } from "@earendil-works/pi-schema";
+import { arr, compile, int, nullable, obj, opt, oneOf, str } from "@earendil-works/pi-schema";
 import { assertJson, JsonSchema } from "../domain/schemas.js";
 import { MathRequestSchema } from "../tools/registry.js";
 import { DEFAULT_WORKER_LIMITS, runMath, WORKER_VERSION } from "../tools/worker.js";
@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto";
 import { digest } from "../storage/store.js";
 import { readWorkbenchContext } from "./workbench-context.js";
 import { readResearchEvidence, readResearchTask } from "./workbench-inspection.js";
+import { ProjectWorkspace } from "./project-workspace.js";
 
 export interface WorkbenchToolDefinition {
   capability: ToolCapability;
@@ -170,6 +171,39 @@ export function createMathWorkbenchRegistry(options: { python?: string; limits?:
     },
   });
   return registry;
+}
+
+export function registerProjectWorkspaceTools(registry: WorkbenchToolRegistry, project: ProjectWorkspace, workingDirectory: string, allowWrites: boolean) {
+  const capability = (id: string, description: string, files: string[] = [], externalProcess = false): ToolCapability => ({
+    schemaVersion: 1, id, version: "1.0.0", description, domains: ["project workspace"],
+    permissions: { network: false, files, externalProcess },
+    limits: { maxInputBytes: 160 * 1024, maxOutputBytes: 160 * 1024, timeoutMs: 15_000 },
+    replay: "never", verificationMethod: "none",
+  });
+  registry.register({
+    capability: { ...capability("workspace_list", "列出当前工作目录中的文件和子目录；仅可访问用户选定的项目目录，隐藏受保护目录和凭据文件。", ["selected project directory"]), replay: "safe" },
+    parameters: obj({ path: opt(str({ maxLength: 1024 })) }),
+    async execute(args) { return { status: "succeeded", ...project.listFiles(workingDirectory, (args as { path?: string }).path ?? ".") }; },
+  });
+  registry.register({
+    capability: { ...capability("workspace_read", "读取当前工作目录内不超过 128 KiB 的 UTF-8 文本文件；路径不能越出用户选定的目录。", ["selected project directory"]), replay: "safe" },
+    parameters: obj({ path: str({ minLength: 1, maxLength: 1024 }) }),
+    async execute(args) { return { status: "succeeded", ...project.readFile(workingDirectory, (args as { path: string }).path) }; },
+  });
+  registry.register({
+    capability: capability("workspace_write", allowWrites ? "修改当前工作目录内的普通文本文件；需提供读取时返回的 SHA-256 摘要以避免覆盖并发修改，新文件使用 expectedSha256=null。" : "当前对话未获文件写入权限；用户需在工作目录设置中明确开启后才能修改文件。", allowWrites ? ["selected project directory"] : []),
+    parameters: obj({ path: str({ minLength: 1, maxLength: 1024 }), content: str({ maxLength: 128 * 1024 }), expectedSha256: nullable(str({ pattern: "^[a-f0-9]{64}$" })) }),
+    async execute(args) {
+      if (!allowWrites) throw new Error("此对话未开启文件写入；请在工作目录设置中明确允许修改文件");
+      const input = args as { path: string; content: string; expectedSha256: string | null };
+      return project.writeFile(workingDirectory, input.path, input.content, input.expectedSha256);
+    },
+  });
+  registry.register({
+    capability: { ...capability("workspace_validate", "对当前工作目录中的 JavaScript/Python 文件执行语法解析，或对 Markdown/TeX 做结构检查；不运行用户代码，不访问网络。", ["selected project directory"], true), replay: "never", verificationMethod: "empirical" },
+    parameters: obj({ path: str({ minLength: 1, maxLength: 1024 }) }),
+    async execute(args, signal) { return project.validateFile(workingDirectory, (args as { path: string }).path, signal); },
+  });
 }
 
 /**

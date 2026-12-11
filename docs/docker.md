@@ -15,6 +15,8 @@ Compose 默认只将容器端口发布到宿主机 `127.0.0.1`，使用 named vo
 
 运行数据、SQLite WAL、报告、历史/事件导出和 worker 运行所需文件都在 `/data`。`read_only` 根文件系统只额外提供 `/tmp` 临时空间；不要把 Docker socket 或宿主机网络交给容器。
 
+聊天工作目录通过 `/workspace` 映射到宿主机目录，默认是 Compose 项目目录。可在 `.env` 中设置 `MATH_MACHINE_WORKSPACE_PATH=/path/to/project` 后重建服务。每个对话可选 `/workspace` 下的目录；默认只读，只有明确打开“允许修改文件”后 Agent 才能创建或更新普通文本文件。应用拒绝目录穿越、符号链接和凭据文件名；代码验证只做 JavaScript/Python 语法解析，论文 Markdown/TeX 做结构检查，不执行项目代码或编译论文。挂载权限仍受宿主机用户和文件系统权限控制。
+
 ## 数据备份与回滚
 
 停止写入后备份 named volume：

@@ -180,6 +180,11 @@ export class WorkbenchStore {
     this.updateSession(next, "session_model_changed"); return next;
   }
 
+  setSessionWorkingDirectory(id: string, workingDirectory: string, allowWorkspaceWrites: boolean) {
+    const session = this.requireSession(id), next = this.parseRecord("WorkbenchSession", { ...session, workingDirectory, allowWorkspaceWrites, updatedAt: now() });
+    this.updateSession(next, "session_working_directory_changed"); return next;
+  }
+
   deleteSession(id: string) {
     this.requireSession(id);
     this.write("session_deleted", { sessionId: id }, () => {

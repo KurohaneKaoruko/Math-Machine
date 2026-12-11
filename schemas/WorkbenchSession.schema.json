@@ -65,6 +65,13 @@
       },
       "maxItems": 1024,
       "uniqueItems": true
+    },
+    "workingDirectory": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "allowWorkspaceWrites": {
+      "type": "boolean"
     }
   },
   "required": [

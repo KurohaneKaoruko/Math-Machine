@@ -26,6 +26,7 @@ export const WorkbenchSessionSchema = obj({
   schemaVersion: lit(1), id: identifier(), workspaceId: identifier(), createdAt: timestamp(), updatedAt: timestamp(),
   model: shortText(), provider: shortText(), messageCount: int({ minimum: 0, maximum: 100_000 }),
   active: bool(), verificationState: VerificationStateSchema, citationIds: arr(identifier(), { maxItems: 1024, uniqueItems: true }),
+  workingDirectory: opt(str({ maxLength: 1024 })), allowWorkspaceWrites: opt(bool()),
 });
 export type WorkbenchSession = Static<typeof WorkbenchSessionSchema>;
 

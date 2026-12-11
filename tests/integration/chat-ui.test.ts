@@ -6,7 +6,7 @@ import { scriptedDriver } from "../../src/agents/runner.js";
 import { ChatSessionManager } from "../../src/web/chat.js";
 import { WorkbenchStore } from "../../src/storage/workbench-store.js";
 import { createWebServer } from "../../src/web/server.js";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
@@ -37,6 +37,42 @@ test("chat SSE exposes progress, token, completion and safe config errors", { ti
     const refreshed = await (await fetch(`${base}/api/chat/sessions`)).json();
     assert.equal(refreshed.sessions[0].title, "求解"); assert.equal(refreshed.sessions[0].preview, "求解");
   } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test("working-directory API scopes file tools to the selected project and defaults to read-only", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mm-chat-workspace-api-")), project = join(root, "project");
+  mkdirSync(join(project, "src"), { recursive: true }); mkdirSync(join(project, ".git"));
+  writeFileSync(join(project, "src", "index.js"), "export const answer = 42;\n"); writeFileSync(join(project, ".env"), "secret=not-visible");
+  const driver = scriptedDriver([fauxAssistantMessage([fauxText("fixture")])], "workspace-http-fixture");
+  const store = new WorkbenchStore(join(root, "chat-store"));
+  let tools: any[] = [];
+  const chat = new ChatSessionManager({ store, workspaceRoot: project, createAgent: (_config, registered) => { tools = registered; return new Agent({ initialState: { model: driver.model, systemPrompt: "fixture", tools: registered }, streamFn: driver.streamFn }); } });
+  const server = createWebServer({ host: "127.0.0.1", port: 0, dataRoot: join(root, "data"), workspaceRoot: project, chatSessions: chat });
+  const address = await server.listen(), base = `http://${address.host}:${address.port}`;
+  try {
+    const directories = await (await fetch(`${base}/api/chat/workspace-directories`)).json() as any;
+    assert.deepEqual(directories.directories, ["src"]);
+    const session = chat.create({ baseUrl: "http://127.0.0.1:1234/v1", model: "fixture", apiKey: "workspace-http-key" });
+    const initial = await (await fetch(`${base}/api/chat/sessions/${session.sessionId}/workspace-directory`)).json() as any;
+    assert.deepEqual(initial, { workingDirectory: ".", allowWorkspaceWrites: false });
+    const invalid = await fetch(`${base}/api/chat/sessions/${session.sessionId}/workspace-directory`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "../outside", allowWorkspaceWrites: true }) });
+    assert.equal(invalid.status, 400);
+    const changed = await fetch(`${base}/api/chat/sessions/${session.sessionId}/workspace-directory`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "src", allowWorkspaceWrites: true }) });
+    assert.deepEqual(await changed.json(), { sessionId: session.sessionId, workingDirectory: "src", allowWorkspaceWrites: true });
+    const read = await tools.find(tool => tool.name === "workspace_read").execute("read", { path: "index.js" }, new AbortController().signal);
+    assert.equal(read.details.content, "export const answer = 42;\n");
+    const write = await tools.find(tool => tool.name === "workspace_write").execute("write", { path: "created.js", content: "export const result = 7;\n", expectedSha256: null }, new AbortController().signal);
+    assert.equal(write.details.status, "succeeded");
+    const validate = await tools.find(tool => tool.name === "workspace_validate").execute("validate", { path: "created.js" }, new AbortController().signal);
+    assert.equal(validate.details.status, "succeeded");
+    await fetch(`${base}/api/chat/sessions/${session.sessionId}/workspace-directory`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "src", allowWorkspaceWrites: false }) });
+    const denied = await tools.find(tool => tool.name === "workspace_write").execute("write-denied", { path: "denied.js", content: "no", expectedSha256: null }, new AbortController().signal);
+    assert.equal(denied.isError, true);
+    assert.deepEqual(chat.workingDirectory(session.sessionId), { workingDirectory: "src", allowWorkspaceWrites: false });
+    assert.equal(store.getSession(session.sessionId)?.workingDirectory, "src");
+    const recovered = new ChatSessionManager({ store, workspaceRoot: project, createAgent() { throw new Error("reading a saved workspace must not create an inference agent"); } });
+    const restored = recovered.inspect(session.sessionId); assert.equal(restored.requiresConfig, true); assert.equal(restored.workingDirectory, "src"); assert.equal(restored.allowWorkspaceWrites, false);
+  } finally { await server.close(); store.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
 test("provider management discovers models offline, keeps keys private, and switches a session across providers", { timeout: 30_000 }, async () => {
